@@ -1,5 +1,6 @@
 from django.db.models.signals import post_init
 from django.test import TestCase
+
 from wagtail.fields import StreamField
 
 from rca.editorial.factories import EditorialListingPageFactory, EditorialPageFactory

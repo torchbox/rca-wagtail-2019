@@ -1,4 +1,5 @@
 from django.test import TestCase
+
 from wagtail.images.tests.utils import get_test_image_file
 
 from rca.home.models import HomePage

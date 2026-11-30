@@ -1,6 +1,7 @@
 from django.db.models.signals import post_init
 from django.test import TestCase, override_settings
 from django.urls import reverse
+
 from wagtail.models import Page
 
 from rca.home.models import HomePage
