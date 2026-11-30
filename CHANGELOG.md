@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Fix wagtail-personalisation's `AppConfig` not loading since Django 4.1 removed `default_app_config`, which had silently disconnected the signal that sets `Segment.enable_date`/`disable_date`
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Backfill `enable_date` from `create_date` for enabled segments that have none, so the admin stops saying they've been active for 0 days
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) The programme finder's filter bar no longer shows through the open mobile menu
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix the scroll icon's transition, which a missing comma had stopped from working
 
