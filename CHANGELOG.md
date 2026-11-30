@@ -43,7 +43,7 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
-- [R1-399](https://torchbox.atlassian.net/browse/R1-399) Security update: Django 5.2.19 (CVE-2026-108147, CVE-2026-111211, CVE-2026-111362, CVE-2026-113593, CVE-2026-113733, CVE-2026-114582)
+- [R1-399](https://torchbox.atlassian.net/browse/R1-399) Security update: Django 5.2.19 and social-auth-app-django 7.2, which brings in social-auth-core 6.2.0 (CVE-2026-108147, CVE-2026-111211, CVE-2026-111362, CVE-2026-113593, CVE-2026-113733, CVE-2026-114582, CVE-2026-115910)
 
 ## 2026-10-26
 
