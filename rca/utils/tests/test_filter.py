@@ -1,5 +1,6 @@
 from django.db.models.signals import post_init
 from django.test import TestCase
+from wagtail.fields import StreamField
 
 from rca.editorial.factories import EditorialListingPageFactory, EditorialPageFactory
 from rca.editorial.models import EditorialPageRelatedProgramme
@@ -59,7 +60,7 @@ class ListingFilterTabTests(TestCase):
             post_init.disconnect(record, sender=ProgrammePage)
         return response, loaded
 
-    def test_programme_tab_shows_without_loading_programme_pages(self):
+    def test_programme_tab_shows_without_loading_full_programme_pages(self):
         EditorialPageFactory(
             parent=self.listing,
             related_programmes=[EditorialPageRelatedProgramme(page=self.programme)],
@@ -68,7 +69,15 @@ class ListingFilterTabTests(TestCase):
         response, loaded = self.get_listing()
 
         self.assertContains(response, 'id="tab-programme"')
-        self.assertEqual(loaded, [])
+        # The programme loads once, for its option label, and without its
+        # StreamFields. Deciding whether to show the tab loads nothing.
+        self.assertEqual(len(loaded), 1)
+        stream_fields = {
+            field.attname
+            for field in ProgrammePage._meta.concrete_fields
+            if isinstance(field, StreamField)
+        }
+        self.assertLessEqual(stream_fields, loaded[0].get_deferred_fields())
 
     def test_programme_tab_is_hidden_without_related_programmes(self):
         EditorialPageFactory(parent=self.listing)

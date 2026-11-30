@@ -8,16 +8,13 @@ class ProgrammeStyleFilter(TabStyleFilter):
     """
 
     def __iter__(self):
-        rows = list(
-            self.queryset.order_by(self.option_value_field).values_list(
-                "pk", self.option_value_field
-            )
-        )
-        titles = self.queryset.model.full_titles([pk for pk, _ in rows])
-
-        for pk, value in rows:
+        programmes = self.queryset.model.with_full_titles(
+            self.queryset, self.option_value_field
+        ).order_by(self.option_value_field)
+        for programme in programmes:
+            value = getattr(programme, self.option_value_field)
             yield {
                 "id": value,
-                "title": titles[pk],
+                "title": str(programme),
                 "active": bool(value in self.selected_values),
             }
