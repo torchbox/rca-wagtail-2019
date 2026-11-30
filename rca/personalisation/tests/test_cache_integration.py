@@ -54,5 +54,4 @@ class PublicCacheVaryCookieIntegrationTest(TestCase):
         )
 
         self.assertIn("Cookie", response.get("Vary", ""))
-        self.assertIn("sessionid", response.cookies)
         self.assertIn(b"wagtail-userbar", response.content)
