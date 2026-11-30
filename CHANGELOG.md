@@ -6,19 +6,16 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
-- [R1-399](https://torchbox.atlassian.net/browse/R1-399) Security update: Django 5.2.19 (CVE-2026-108147, CVE-2026-111211, CVE-2026-111362, CVE-2026-113593, CVE-2026-113733, CVE-2026-114582)
-- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix four medium Trivy findings in the glob and minimatch Node dev dependencies
-- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Stop `PublicCacheVaryCookieMiddleware` from dropping the `Vary: Cookie` header when a CSRF cookie is set, which would otherwise let the CDN cache one visitor's CSRF token and serve it to everyone else on cached form pages
-- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Stop `PublicCacheVaryCookieMiddleware` from caching authenticated requests, so a staff member's `{% wagtailuserbar %}` edit toolbar can no longer end up in the shared public cache and get served to anonymous visitors
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) The Cloudflare Worker no longer caches private responses
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix four medium Trivy findings in Node dev dependencies
 
 ### Fixed
 
-- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Strip the session cookie and `Vary: Cookie` header from publicly cacheable responses, so personalisation no longer defeats CDN caching for anonymous traffic
-- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Fix wagtail-personalisation's `AppConfig` not loading since Django 4.1 removed `default_app_config`, which had silently disconnected the signal that sets `Segment.enable_date`/`disable_date`
-- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Backfill `enable_date` from `create_date` for enabled segments that have none, so the admin stops saying they've been active for 0 days
-- [R1-403](https://torchbox.atlassian.net/browse/R1-403) The programme finder's filter bar no longer shows through the open mobile menu
-- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix the scroll icon's transition, which a missing comma had stopped from working
-- [R1-405](https://torchbox.atlassian.net/browse/R1-405) Cut the memory and database queries that programme pages, site search, the listing pages and the projects listing use, so each web server needs less memory
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Personalisation segments record their enable date again, and segments missing one have been backfilled
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) The session cookie no longer stops the CDN caching public pages and search results
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) The programme finder's filter bar no longer shows through the mobile menu
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix the scroll icon's transition
+- [R1-405](https://torchbox.atlassian.net/browse/R1-405) Reduce memory use and database queries on programme pages, search and listing pages
 
 ### Added
 
@@ -27,12 +24,9 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Wagtail 8.1 Quarterly Upgrade
-- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Python 3.13 → 3.15 and Node 24 → 26
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Python 3.15 and Node 26
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) wagtail-personalisation now uses the upstream 1.0.0 release instead of the Torchbox fork
-- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Python packages are now managed with uv instead of Poetry
-- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Python linting and formatting now use ruff instead of black, flake8 and isort
-- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Node packages are now managed with pnpm instead of npm
-- [R1-403](https://torchbox.atlassian.net/browse/R1-403) JavaScript linting and formatting now use Biome instead of ESLint
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Move the tooling to uv, ruff, pnpm and Biome, replacing Poetry, black, flake8, isort, npm and ESLint
 
 ### Removed
 
@@ -49,7 +43,7 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
-- [R1-399](https://torchbox.atlassian.net/browse/R1-399) Security update: Django 5.2.19 (CVE-2026-108147, CVE-2026-111211, CVE-2026-111362, CVE-2026-113593, CVE-2026-113733, CVE-2026-114582)
+- [R1-399](https://torchbox.atlassian.net/browse/R1-399) Security update: Django 5.2.19 and social-auth-app-django 7.2, which brings in social-auth-core 6.2.0 (CVE-2026-108147, CVE-2026-111211, CVE-2026-111362, CVE-2026-113593, CVE-2026-113733, CVE-2026-114582, CVE-2026-115910)
 
 ## 2026-10-26
 
