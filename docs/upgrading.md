@@ -72,8 +72,6 @@ It is important to replace the usage of the git tags in the pyproject.toml file 
 
 This project pinned the Torchbox fork (`torchbox-forks/wagtail-personalisation` at `0.16.0+tbx`) until this upgrade, which replaced it with the upstream `1.0.0` PyPI release. Diffed the fork against upstream 1.0.0 directly: every change the fork carried over its base (the Wagtail 5.2+ button-hook signatures, the `<li>`-based userbar markup, the custom icon registration, and the `request.headers` modernisation) is already in `1.0.0`. The only gap is one migration, `0027_update_help_text` (a cosmetic `django-countries` choice reorder plus a `Meta.verbose_name` rename), which upstream's chain doesn't carry under that name; nothing in this project depends on it, so it's a harmless gap, not a blocker.
 
-The Wagtail 8.1 `construct_wagtail_userbar` three-argument break noted under [Other considerations](#other-considerations) isn't related to this swap: the fork never patched that hook either, so the runtime patch in `PersonalisationConfig` applies regardless of which package variant is installed.
-
 ## PostgreSQL extensions
 
 ### pg_trgm extension
@@ -163,8 +161,7 @@ As well as testing the critical paths, these areas of functionality should be ch
 
 ### Personalisation segments hidden from the userbar
 
-1. `rca.personalisation.wagtail_hooks.remove_personalisation_segments` strips segment items from the userbar via `construct_wagtail_userbar` (Wagtail 8.0's `request, items, page` form). A renamed or removed `segment` attribute would silently stop the filtering.
-2. `wagtail-personalisation`'s own `add_segment_link_items` hook is still two-argument at its latest release (1.0.0): Wagtail 8.1 calls every userbar hook as `(request, items, page)` unconditionally, so this would raise `TypeError`. `rca.personalisation.apps.PersonalisationConfig._patch_personalisation_userbar_hook` wraps it in place by reaching into Wagtail's private `hooks._hooks` registry, not a documented API, so it can also break if Wagtail changes how that registry is structured, not only once wagtail-personalisation adds the third argument. Drop the patch once a newer wagtail-personalisation release fixes it upstream (the patch checks the hook's signature and leaves it alone once it does).
+1. `wagtail-personalisation` registers `add_segment_link_items`, which adds a "Show as segment" link to the userbar for each enabled segment. `rca.personalisation.apps.PersonalisationConfig._remove_segment_userbar_links` filters it out of Wagtail's private `hooks._hooks` registry, the same way `_stop_personalising_page_views` handles the `before_serve_page` hooks. If Wagtail changes how that registry is structured, the segment links come back, and on Wagtail 8.1 they raise `TypeError`, because the hook is still two-argument at wagtail-personalisation 1.0.0.
 
 ### Wagtail v2 API in use (rca.wagtailapi)
 
