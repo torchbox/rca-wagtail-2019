@@ -107,7 +107,10 @@
       "!**/*.yml",
       "!**/*.webmanifest",
       "!**/fixtures",
-      "!**/static"
+      "!**/static",
+      // A copy of the Worker as deployed on Cloudflare. Leave it unlinted so
+      // it keeps matching the deployed version.
+      "!infrastructure/cloudflare"
     ]
   },
   "overrides": [
