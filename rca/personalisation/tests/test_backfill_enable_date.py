@@ -1,8 +1,9 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import import_module
 
 from django.apps import apps
 from django.test import TestCase
+
 from wagtail_personalisation.models import Segment
 
 from rca.personalisation.factories import SegmentFactory
@@ -11,7 +12,7 @@ backfill_enable_date = import_module(
     "rca.personalisation.migrations.0013_backfill_segment_enable_date"
 ).backfill_enable_date
 
-CREATED = datetime(2026, 3, 16, 15, 42, tzinfo=timezone.utc)
+CREATED = datetime(2026, 3, 16, 15, 42, tzinfo=UTC)
 
 
 class BackfillEnableDateTest(TestCase):
@@ -36,7 +37,7 @@ class BackfillEnableDateTest(TestCase):
         self.assertGreater(segment.get_active_days(), 0)
 
     def test_existing_enable_date_is_kept(self):
-        enabled = datetime(2026, 6, 1, tzinfo=timezone.utc)
+        enabled = datetime(2026, 6, 1, tzinfo=UTC)
         segment = self.make_segment(status=Segment.STATUS_ENABLED, enable_date=enabled)
 
         backfill_enable_date(apps, None)

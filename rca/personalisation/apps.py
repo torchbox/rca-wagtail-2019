@@ -19,6 +19,7 @@ class PersonalisationConfig(AppConfig):
         # filtered out of its registry; importing the module first registers
         # them, and Wagtail's own hook discovery won't import it again.
         from wagtail import hooks
+
         from wagtail_personalisation import wagtail_hooks
 
         moved = {wagtail_hooks.set_visit_count, wagtail_hooks.segment_user}
@@ -38,6 +39,7 @@ class PersonalisationConfig(AppConfig):
         # would raise a TypeError. It's filtered out of the registry in the
         # same way as the before_serve_page hooks above.
         from wagtail import hooks
+
         from wagtail_personalisation import wagtail_hooks
 
         hooks._hooks["construct_wagtail_userbar"] = [
