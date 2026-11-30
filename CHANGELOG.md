@@ -7,12 +7,14 @@ All notable changes to this project will be documented in this file.
 ### Security
 
 - [R1-399](https://torchbox.atlassian.net/browse/R1-399) Security update: Django 5.2.19 (CVE-2026-108147, CVE-2026-111211, CVE-2026-111362, CVE-2026-113593, CVE-2026-113733, CVE-2026-114582)
-- ...
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix four medium Trivy findings in the glob and minimatch Node dev dependencies
 
 ### Fixed
 
 - [R1-391](https://torchbox.atlassian.net/browse/R1-391) Fix wagtail-personalisation's `AppConfig` not loading since Django 4.1 removed `default_app_config`, which had silently disconnected the signal that sets `Segment.enable_date`/`disable_date`
 - [R1-391](https://torchbox.atlassian.net/browse/R1-391) Backfill `enable_date` from `create_date` for enabled segments that have none, so the admin stops saying they've been active for 0 days
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) The programme finder's filter bar no longer shows through the open mobile menu
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix the scroll icon's transition, which a missing comma had stopped from working
 
 ### Added
 
@@ -20,7 +22,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- ...
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Wagtail 8.1 Quarterly Upgrade
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Python 3.13 → 3.15 and Node 24 → 26
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) wagtail-personalisation now uses the upstream 1.0.0 release instead of the Torchbox fork
 
 ### Removed
 

@@ -7,6 +7,7 @@ class PersonalisationConfig(AppConfig):
     def ready(self):
         self._patch_origin_country_rule()
         self._stop_personalising_page_views()
+        self._remove_segment_userbar_links()
 
     def _stop_personalising_page_views(self):
         # wagtail-personalisation registers two before_serve_page hooks that
@@ -25,6 +26,24 @@ class PersonalisationConfig(AppConfig):
             (fn, order)
             for fn, order in hooks._hooks.get("before_serve_page", [])
             if fn not in moved
+        ]
+
+    def _remove_segment_userbar_links(self):
+        # wagtail-personalisation's add_segment_link_items hook adds a "Show
+        # as segment" link to the userbar for every enabled segment, which
+        # costs a Segment query on each userbar render. We've never shown
+        # those links, and the items only have render(), which Wagtail 8's
+        # userbar no longer calls. The hook also takes (request, items), but
+        # Wagtail 8.1 calls userbar hooks with (request, items, page), so it
+        # would raise a TypeError. It's filtered out of the registry in the
+        # same way as the before_serve_page hooks above.
+        from wagtail import hooks
+        from wagtail_personalisation import wagtail_hooks
+
+        hooks._hooks["construct_wagtail_userbar"] = [
+            (fn, order)
+            for fn, order in hooks._hooks.get("construct_wagtail_userbar", [])
+            if fn is not wagtail_hooks.add_segment_link_items
         ]
 
     def _patch_origin_country_rule(self):
