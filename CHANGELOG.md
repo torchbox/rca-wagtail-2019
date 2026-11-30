@@ -11,8 +11,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- [AHM-291](https://torchbox.atlassian.net/browse/AHM-291) Pages that can show a personalised CTA are cached again: the page fetches its CTAs once it has loaded, and page views no longer set a session cookie
-- [AHM-291](https://torchbox.atlassian.net/browse/AHM-291) Log ignored Redis errors as one line rather than a traceback
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Fix wagtail-personalisation's `AppConfig` not loading since Django 4.1 removed `default_app_config`, which had silently disconnected the signal that sets `Segment.enable_date`/`disable_date`
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Backfill `enable_date` from `create_date` for enabled segments that have none, so the admin stops saying they've been active for 0 days
 
 ### Added
 
@@ -25,6 +25,13 @@ All notable changes to this project will be documented in this file.
 ### Removed
 
 - ...
+
+## 2026-11-24
+
+### Fixed
+
+- [AHM-291](https://torchbox.atlassian.net/browse/AHM-291) Pages that can show a personalised CTA are cached again: the page fetches its CTAs once it has loaded, and page views no longer set a session cookie
+- [AHM-291](https://torchbox.atlassian.net/browse/AHM-291) Log ignored Redis errors as one line rather than a traceback
 
 ## 2026-11-17
 
