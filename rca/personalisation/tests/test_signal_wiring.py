@@ -1,4 +1,5 @@
 from django.test import TestCase
+
 from wagtail_personalisation.models import Segment
 
 from rca.personalisation.factories import SegmentFactory
