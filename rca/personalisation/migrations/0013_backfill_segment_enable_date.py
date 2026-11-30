@@ -3,7 +3,7 @@ from django.db.models import F
 
 
 def backfill_enable_date(apps, schema_editor):
-    # The receiver that sets enable_date never ran on Django 5.2, because the
+    # The receiver that sets enable_date hasn't run since Django 4.1, because the
     # package's AppConfig wasn't loaded. That left enabled segments with no
     # enable_date, so the admin said they had been active for 0 days. The
     # receiver only sets the date when the status changes, so these segments
