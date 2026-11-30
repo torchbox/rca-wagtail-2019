@@ -11,7 +11,7 @@ module.exports = {
     },
     overrides: [
         {
-            files: ['.eslintrc.cjs', 'tests/*.mjs'],
+            files: ['.eslintrc.cjs'],
             env: {
                 node: true,
             },
