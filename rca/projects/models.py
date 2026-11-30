@@ -47,6 +47,9 @@ from rca.utils.models import (
 
 from .utils import format_projects_for_gallery
 
+# The research type that gives a project card its "Start-up" label.
+STARTUP_RESEARCH_TYPE = "Start-up"
+
 
 class ProjectPageSectorPlacement(models.Model):
     page = ParentalKey("ProjectPage", related_name="related_sectors")
@@ -420,15 +423,9 @@ class ProjectPage(ContactFieldsMixin, BasePage):
 
     @cached_property
     def is_startup_project(self):
-        # The projects listing prefetches research types, so read those when
-        # they're there. Elsewhere, such as a landing page's related projects,
-        # one filtered query is cheaper than loading each research type.
-        if "research_types" in getattr(self, "_prefetched_objects_cache", {}):
-            return any(
-                placement.research_type and placement.research_type.title == "Start-up"
-                for placement in self.research_types.all()
-            )
-        return self.research_types.filter(research_type__title="Start-up").exists()
+        return self.research_types.filter(
+            research_type__title=STARTUP_RESEARCH_TYPE
+        ).exists()
 
 
 class ProjectPickerPage(BasePage):
@@ -499,6 +496,13 @@ class ProjectPickerPage(BasePage):
             obj.link = obj.get_url(request)
             obj.image = obj.hero_image
             obj.school = obj.get_related_school_or_centre()
+            # Fills is_startup_project's cache from the research types that
+            # get_context() prefetched, so each card doesn't query for it.
+            obj.is_startup_project = any(
+                placement.research_type
+                and placement.research_type.title == STARTUP_RESEARCH_TYPE
+                for placement in obj.research_types.all()
+            )
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
