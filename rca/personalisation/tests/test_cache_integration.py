@@ -43,7 +43,7 @@ class PublicCacheVaryCookieIntegrationTest(TestCase):
         """
         staff_user = User.objects.create_user(
             username="editor",
-            password="password",  # noqa: S106
+            password="password",
             is_staff=True,
             is_superuser=True,
         )
