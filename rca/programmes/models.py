@@ -1085,6 +1085,24 @@ class ProgrammePage(TapMixin, ContactFieldsMixin, BasePage):
     def full_title(self):
         return f"{self.title} {self.degree_level_title}"
 
+    @staticmethod
+    def with_full_titles(queryset, *fields):
+        """
+        Load only what full_title reads, plus any other ``fields`` the caller
+        needs. Deferring just the StreamFields still left each worker holding
+        about 20MB more on programme pages.
+        """
+        return (
+            queryset.only("title", "degree_level", *fields)
+            .select_related("degree_level")
+            .prefetch_related(
+                Prefetch(
+                    "degree_levels",
+                    queryset=ProgrammePageDegreeLevel.objects.select_related("level"),
+                )
+            )
+        )
+
     @property
     def introduction(self):
         return self.programme_description_subtitle
@@ -1273,7 +1291,9 @@ class ProgrammePage(TapMixin, ContactFieldsMixin, BasePage):
             scholarships = self.scholarship_set.prefetch_related(
                 Prefetch(
                     "eligable_programmes",
-                    queryset=ProgrammePage.objects.filter(live=True),
+                    queryset=ProgrammePage.with_full_titles(
+                        ProgrammePage.objects.filter(live=True)
+                    ),
                 ),
                 "other_criteria",
                 "fee_statuses",

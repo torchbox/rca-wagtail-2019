@@ -47,6 +47,9 @@ from rca.utils.models import (
 
 from .utils import format_projects_for_gallery
 
+# The research type that gives a project card its "Start-up" label.
+STARTUP_RESEARCH_TYPE = "Start-up"
+
 
 class ProjectPageSectorPlacement(models.Model):
     page = ParentalKey("ProjectPage", related_name="related_sectors")
@@ -350,9 +353,9 @@ class ProjectPage(ContactFieldsMixin, BasePage):
 
     def get_related_school_or_centre(self):
         # returns the first related schools page, if none, return the related research
-        # centre page
-        related_school = self.related_school_pages.first()
-        related_research_page = self.related_research_pages.first()
+        # centre page. Reads through all() so ProjectPickerPage's prefetch is used.
+        related_school = next(iter(self.related_school_pages.all()), None)
+        related_research_page = next(iter(self.related_research_pages.all()), None)
         if related_school:
             return related_school.page
         elif related_research_page:
@@ -420,7 +423,9 @@ class ProjectPage(ContactFieldsMixin, BasePage):
 
     @cached_property
     def is_startup_project(self):
-        return len(self.research_types.filter(research_type__title="Start-up")) > 0
+        return self.research_types.filter(
+            research_type__title=STARTUP_RESEARCH_TYPE
+        ).exists()
 
 
 class ProjectPickerPage(BasePage):
@@ -490,7 +495,14 @@ class ProjectPickerPage(BasePage):
             # on the request
             obj.link = obj.get_url(request)
             obj.image = obj.hero_image
-            obj.school = obj.get_related_school_or_centre
+            obj.school = obj.get_related_school_or_centre()
+            # Fills is_startup_project's cache from the research types that
+            # get_context() prefetched, so each card doesn't query for it.
+            obj.is_startup_project = any(
+                placement.research_type
+                and placement.research_type.title == STARTUP_RESEARCH_TYPE
+                for placement in obj.research_types.all()
+            )
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
@@ -582,6 +594,13 @@ class ProjectPickerPage(BasePage):
         # Apply filters
         for f in filters:
             queryset = f.apply(queryset, request.GET)
+
+        # Fetch what each project card shows up front, rather than per card
+        queryset = queryset.select_related("hero_image").prefetch_related(
+            "related_school_pages__page",
+            "related_research_pages__page",
+            "research_types__research_type",
+        )
 
         # Paginate filtered queryset
         per_page = settings.DEFAULT_PER_PAGE
