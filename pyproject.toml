@@ -83,6 +83,7 @@ dev = [
 
 [tool.uv]
 exclude-newer = "3 days"
+exclude-newer-package = {django = "2026-12-02T13:53:09Z"}
 required-version = ">=0.13"
 
 [tool.uv.sources]
