@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- ...
+- [AHM-302](https://torchbox.atlassian.net/browse/AHM-302) The scholarships page shows results when only a fee status is selected
 
 ### Added
 
