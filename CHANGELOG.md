@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - [R1-391](https://torchbox.atlassian.net/browse/R1-391) The Cloudflare Worker no longer caches private responses
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix four medium Trivy findings in Node dev dependencies
+- [R1-410](https://torchbox.atlassian.net/browse/R1-410) Security update: Django 5.2.20 (CVE-2026-124827, CVE-2026-132092 and 5 others), oauthlib 4.0.1 (1 CVE) and soupsieve 4.1.3 (3 CVEs)
 
 ### Fixed
 
@@ -16,6 +17,7 @@ All notable changes to this project will be documented in this file.
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) The programme finder's filter bar no longer shows through the mobile menu
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix the scroll icon's transition
 - [R1-405](https://torchbox.atlassian.net/browse/R1-405) Reduce memory use and database queries on programme pages, search and listing pages
+- [AHM-302](https://torchbox.atlassian.net/browse/AHM-302) The scholarships page shows results when only a fee status is selected
 
 ### Added
 
