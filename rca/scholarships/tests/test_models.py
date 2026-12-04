@@ -17,6 +17,22 @@ class TestScholarshipFactory(TestCase):
         ScholarshipFactory()
 
 
+class TestScholarshipsListingPageFilters(TestCase):
+    def test_fee_status_filters_without_a_programme(self):
+        page = ScholarshipsListingPageFactory(parent=HomePage.objects.first())
+        home = ScholarshipLocationFactory(title="Home fee status")
+        overseas = ScholarshipLocationFactory(title="Overseas fee status")
+        home_scholarship = ScholarshipFactory(location=home)
+        ScholarshipFactory(location=overseas)
+
+        response = self.client.get(page.url, {"fee-status": home.slug})
+
+        self.assertEqual(
+            [result["value"]["heading"] for result in response.context["results"]],
+            [home_scholarship.title],
+        )
+
+
 class TestScholarshipsTaxonomyFactory(TestCase):
     def test_factories(self):
         ScholarshipFeeStatusFactory()
