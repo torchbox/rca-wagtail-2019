@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- ...
+- [AHM-302](https://torchbox.atlassian.net/browse/AHM-302) Scholarships listing shows results when only a fee status is selected: the filter check now uses each filter's own query param instead of `location`
 
 ### Added
 
