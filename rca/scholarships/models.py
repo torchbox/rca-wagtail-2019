@@ -201,7 +201,9 @@ class ScholarshipsListingPage(ContactFieldsMixin, BasePage):
             ),
         )
 
-        is_filtered = bool(request.GET.get("programme") or request.GET.get("location"))
+        # Use each filter's own param name so this check can't drift from
+        # the names the form actually submits (e.g. "fee-status").
+        is_filtered = any(request.GET.get(f.name) for f in filters)
         show_all = request.GET.get("show_all")
 
         # Apply filters and build results only when a filter is active or all are requested
