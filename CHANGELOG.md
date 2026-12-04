@@ -4,10 +4,6 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-### Security
-
-- [R1-410](https://torchbox.atlassian.net/browse/R1-410) Security update: Django 5.2.20 (CVE-2026-124827, CVE-2026-132092 and 5 others), oauthlib 4.0.1 (1 CVE) and soupsieve 4.1.3 (3 CVEs)
-
 ### Fixed
 
 - ...
@@ -23,6 +19,12 @@ All notable changes to this project will be documented in this file.
 ### Removed
 
 - ...
+
+## 2026-12-03
+
+### Security
+
+- [R1-410](https://torchbox.atlassian.net/browse/R1-410) Security update: Django 5.2.20 (CVE-2026-124827, CVE-2026-132092 and 5 others), oauthlib 4.0.1 (1 CVE) and soupsieve 4.1.3 (3 CVEs)
 
 ## 2026-11-24
 
