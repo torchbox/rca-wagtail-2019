@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
+- [R1-413](https://torchbox.atlassian.net/browse/R1-413) Security update: Wagtail 8.1.1 (GHSA-mmv3-g3fm-h5p5, GHSA-88jr-pf7x-vj57, GHSA-8wrj-7wfc-w73m, GHSA-g96j-c96w-95m3, GHSA-8983-74gw-2w3c, GHSA-c5rv-9mj8-cg2c, GHSA-qwfp-r47x-x94x)
 - [R1-391](https://torchbox.atlassian.net/browse/R1-391) The Cloudflare Worker no longer caches private responses
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix four medium Trivy findings in Node dev dependencies
 
