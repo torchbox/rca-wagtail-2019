@@ -85,6 +85,12 @@ dev = [
 exclude-newer = "3 days"
 exclude-newer-package = {django = "2026-12-02T13:53:09Z",wagtail = "2026-12-08T09:04:01Z"}
 required-version = ">=0.13"
+override-dependencies = [
+    # CVE-2026-9318: django-import-export 3.3.x hard-pins tablib==3.5.0. The extras
+    # match what it asks for, so the xls and ods import formats keep their readers.
+    # Remove once nothing resolves tablib below 3.10.0 without this override.
+    "tablib[html,ods,xls,xlsx,yaml]==3.10.0",
+]
 
 [tool.uv.sources]
 wagtail-orderable = {git = "https://github.com/torchbox-forks/wagtail-orderable.git", tag = "1.3.1+tbx"}
