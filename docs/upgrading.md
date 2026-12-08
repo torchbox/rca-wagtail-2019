@@ -160,23 +160,13 @@ Debian Trixie drops the legacy tz aliases from its base image, so `zoneinfo` can
 
 ## Python dependency holds
 
-- `django-import-export` (`~3.3`): 4.x breaks the resource/admin API `rca/people/admin/` overrides, and the untested import feature needs full re-test. Lift when it is re-tested end to end on 4.x and the tablib hold clears too.
+- `django-import-export` (`~3.3`): 4.x breaks the resource/admin API `rca/people/admin/` overrides, and the untested import feature needs full re-test. Lift when it is re-tested end to end on 4.x.
   Evidence: `grep -nE 'resource_class =|def (before_|after_)?save_instance' rca/people/admin/__init__.py rca/people/admin/page_import.py` fails with unchanged 3.x signatures still present (`resource_class = StaffPageResource`, old `save_instance` signature)
   Release notes: https://django-import-export.readthedocs.io/en/stable/release_notes.html (the v4.0 section)
 
 ## Security
 
-Last security review: 2026-11-24
-
-### Accepted CVE-2026-9318 in tablib
-
-- Package: tablib held at ==3.5.0
-- Verified binding constraint: upstream hard-pin — every `django-import-export` 3.3.x release depends on `tablib[html,ods,xls,xlsx,yaml] (3.5.0)` exactly, so no later tablib is reachable while the project pins `django-import-export = "~3.3"`.
-- How verified: promoting tablib to a direct `tablib~=3.10.0` dependency and running `uv lock` fails with "Because django-import-export>=3.3.0,<=3.3.9 depends on tablib[html]==3.5.0 ..., your project's requirements are unsatisfiable", confirming every `django-import-export` 3.3.x release up to 3.3.9, the last on that line, hard-pins `tablib==3.5.0`. The lock keeps nothing when the resolve fails. tablib 3.10.0 is months older than the cool-down window, so release age is not the blocker.
-- Why unreachable: CVE-2026-9318 is stored XSS in tablib's HTML _export_. This project uses `django-import-export` for import only — `rca/people/admin/page_import.py` subclasses `ImportMixin` and `resources.ModelResource` with import-side hooks; no `ExportMixin`, export action, or HTML export format is registered anywhere under `rca/`.
-- Cool-down: not bypassed — the fix is cool-down-allowed; the `django-import-export ~3.3` ceiling blocks it, not the cool-down.
-
-Lifted by upgrading `django-import-export` to 4.x, which relaxes the tablib pin. That is itself held by the ceiling recorded in `pyproject.toml` ("v4+ has breaking changes"), and the import feature needs comprehensive testing before it moves.
+Last security review: 2026-12-08
 
 ### Accepted S308 (`mark_safe`) in the enquire-to-study thanks view
 
