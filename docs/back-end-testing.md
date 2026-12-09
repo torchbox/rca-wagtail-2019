@@ -72,7 +72,7 @@ Add one of these tests when your change touches code that shows a list of things
 - listing and index pages, including their filters and dropdowns;
 - sections that loop over related items, such as related programmes, related staff or slideshows;
 - API endpoints that return lists;
-- a model's `__str__`, or a property or method, that's used inside a loop or a template `{% for %}`. This is how the programme page scholarships problem started: a later change made `ProgrammePage.__str__` run queries, and code that called `str()` on many pages got slower without anyone touching it.
+- a model's `__str__`, or a property or method, that's used inside a loop or a template `for` loop. This is how the programme page scholarships problem started: a later change made `ProgrammePage.__str__` run queries, and code that called `str()` on many pages got slower without anyone touching it.
 
 If you fix one of these problems with `select_related()` or `prefetch_related()`, add the test with the fix, so a later change can't undo it without the test failing.
 
@@ -89,13 +89,15 @@ A query count can't catch code that runs one query but fetches far too many rows
 The usual cause is testing a queryset as a true or false value. Both of these run the whole query and load every row:
 
 ```python
-if search_results:          # loads every matching page
+if search_results:  # loads every matching page
     ...
 ```
 
+{% raw %}
 ```django
 {% if item.queryset %}      {# loads every row, to decide whether to show a tab #}
 ```
+{% endraw %}
 
 Use `exists()` to check whether there are any rows, or `count()` if you need the number. Both run a cheap query that fetches no rows.
 
