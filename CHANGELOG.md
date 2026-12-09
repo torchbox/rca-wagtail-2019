@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
+- [R1-410](https://torchbox.atlassian.net/browse/R1-410) Security update: Django 5.2.20 (CVE-2026-124827, CVE-2026-132092 and 5 others), oauthlib 4.0.1 (1 CVE) and soupsieve 4.1.3 (3 CVEs)
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix four medium Trivy findings in the glob and minimatch Node dev dependencies
 - [R1-391](https://torchbox.atlassian.net/browse/R1-391) Stop `PublicCacheVaryCookieMiddleware` from dropping the `Vary: Cookie` header when a CSRF cookie is set, which would otherwise let the CDN cache one visitor's CSRF token and serve it to everyone else on cached form pages
 - [R1-391](https://torchbox.atlassian.net/browse/R1-391) Stop `PublicCacheVaryCookieMiddleware` from caching authenticated requests, so a staff member's `{% wagtailuserbar %}` edit toolbar can no longer end up in the shared public cache and get served to anonymous visitors
