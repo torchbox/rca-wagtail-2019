@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- Fix the GitHub Pages docs build, which failed on Django template tags in the back-end testing docs
+
 ## 2026-12-09
 
 ### Security
