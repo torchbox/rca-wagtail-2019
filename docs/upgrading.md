@@ -166,7 +166,7 @@ Debian Trixie drops the legacy tz aliases from its base image, so `zoneinfo` can
 
 ## Security
 
-Last security review: 2026-11-24
+Last security review: 2026-12-02
 
 ### Accepted CVE-2026-9318 in tablib
 
