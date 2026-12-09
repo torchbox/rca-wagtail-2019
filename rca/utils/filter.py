@@ -4,6 +4,14 @@ from django.utils.text import slugify
 
 
 class TabStyleFilter:
+    """
+    A filter shown as a tab on a listing page.
+
+    The listing templates show a filter's tab only when ``has_options`` is
+    true, so any filter in a listing's ``filters`` must provide it, including
+    ones that don't inherit from this class, such as ``PastOrFutureFilter``.
+    """
+
     def __init__(
         self,
         tab_title,
@@ -63,6 +71,12 @@ class TabStyleFilter:
             filters |= Q(**kwargs)
         return filters
 
+    @cached_property
+    def has_options(self):
+        # exists() rather than a truth test on the queryset, which would load
+        # every row just to decide whether to show the filter's tab.
+        return self.queryset.exists()
+
     @property
     def is_selected(self):
         return bool(self.selected_values)
@@ -82,9 +96,11 @@ class TabStyleFilter:
             # would be nicer to user 'value' and 'label' as
             # keys here, but the 'id'/'title' combo seems
             # to be established already
-            yield dict(
-                id=value, title=label, active=bool(value in self.selected_values)
-            )
+            yield {
+                "id": value,
+                "title": label,
+                "active": bool(value in self.selected_values),
+            }
 
     @property
     def options(self):

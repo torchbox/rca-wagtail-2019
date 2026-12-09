@@ -6,23 +6,30 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
-- [R1-410](https://torchbox.atlassian.net/browse/R1-410) Security update: Django 5.2.20 (CVE-2026-124827, CVE-2026-132092 and 5 others), oauthlib 4.0.1 (1 CVE) and soupsieve 4.1.3 (3 CVEs)
+- [R1-413](https://torchbox.atlassian.net/browse/R1-413) Security update: Wagtail 8.1.1 (GHSA-mmv3-g3fm-h5p5, GHSA-88jr-pf7x-vj57, GHSA-8wrj-7wfc-w73m, GHSA-g96j-c96w-95m3, GHSA-8983-74gw-2w3c, GHSA-c5rv-9mj8-cg2c, GHSA-qwfp-r47x-x94x)
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) The Cloudflare Worker no longer caches private responses
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix four medium Trivy findings in Node dev dependencies
 
 ### Fixed
 
-- ...
-
-### Added
-
-- ...
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) Personalisation segments record their enable date again, and segments missing one have been backfilled
+- [R1-391](https://torchbox.atlassian.net/browse/R1-391) The session cookie no longer stops the CDN caching public pages and search results
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) The programme finder's filter bar no longer shows through the mobile menu
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix the scroll icon's transition
+- [R1-405](https://torchbox.atlassian.net/browse/R1-405) Reduce memory use and database queries on programme pages, search and listing pages
 
 ### Changed
 
-- ...
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Wagtail 8.1 Quarterly Upgrade
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Python 3.15 and Node 26
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) wagtail-personalisation now uses the upstream 1.0.0 release instead of the Torchbox fork
+- [R1-403](https://torchbox.atlassian.net/browse/R1-403) Move the tooling to uv, ruff, pnpm and Biome, replacing Poetry, black, flake8, isort, npm and ESLint
 
-### Removed
+## 2026-12-03
 
-- ...
+### Security
+
+- [R1-410](https://torchbox.atlassian.net/browse/R1-410) Security update: Django 5.2.20 (CVE-2026-124827, CVE-2026-132092 and 5 others), oauthlib 4.0.1 (1 CVE) and soupsieve 4.1.3 (3 CVEs)
 
 ## 2026-11-24
 
@@ -35,7 +42,7 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
-- [R1-399](https://torchbox.atlassian.net/browse/R1-399) Security update: Django 5.2.19 (CVE-2026-108147, CVE-2026-111211, CVE-2026-111362, CVE-2026-113593, CVE-2026-113733, CVE-2026-114582)
+- [R1-399](https://torchbox.atlassian.net/browse/R1-399) Security update: Django 5.2.19 and social-auth-app-django 7.2, which brings in social-auth-core 6.2.0 (CVE-2026-108147, CVE-2026-111211, CVE-2026-111362, CVE-2026-113593, CVE-2026-113733, CVE-2026-114582, CVE-2026-115910)
 
 ## 2026-10-26
 

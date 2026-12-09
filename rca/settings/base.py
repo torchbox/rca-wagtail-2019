@@ -115,7 +115,7 @@ INSTALLED_APPS = [
     "wagtail_rangefilter",
     "rangefilter",
     "wagtail_modeladmin",
-    "wagtail_personalisation",
+    "wagtail_personalisation.config.WagtailPersonalisationConfig",
     "wagtailfontawesomesvg",
     "social_django",
 ]
@@ -131,6 +131,9 @@ MIDDLEWARE = [
     # http://whitenoise.evans.io/en/stable/#quickstart-for-django-apps
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "xff.middleware.XForwardedForMiddleware",
+    # Must sit before SessionMiddleware so its response processing runs last,
+    # after the session cookie and any Vary: Cookie header have been added.
+    "rca.personalisation.middleware.PublicCacheVaryCookieMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -722,6 +725,17 @@ if "PRIMARY_HOST" in env:
 # https://docs.wagtail.io/en/stable/advanced_topics/images/custom_image_model.html
 WAGTAILIMAGES_IMAGE_MODEL = "images.CustomImage"
 WAGTAILIMAGES_FEATURE_DETECTION_ENABLED = False
+
+# Wagtail 8.0 stopped converting AVIF/WebP originals to PNG by default.
+# Keep the previous behaviour so an editor uploading an AVIF/WebP source
+# image doesn't change what gets served without anyone deciding to.
+# https://docs.wagtail.org/en/latest/releases/8.0.html#avif-and-webp-images-are-no-longer-converted-to-png-by-default
+WAGTAILIMAGES_FORMAT_CONVERSIONS = {
+    "bmp": "png",
+    "heic": "jpeg",
+    "avif": "png",
+    "webp": "png",
+}
 
 # Custom image form with rights confirmation checkbox
 # https://docs.wagtail.org/en/stable/reference/settings.html#wagtailimages-image-form-base

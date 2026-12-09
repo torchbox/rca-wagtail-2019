@@ -1,10 +1,12 @@
 from datetime import date, time
 
-import wagtail_factories
 from django.core.exceptions import ValidationError
 from django.test import TestCase
-from freezegun import freeze_time
+
 from wagtail.test.utils import WagtailPageTestCase
+
+import wagtail_factories
+from freezegun import freeze_time
 
 from rca.editorial.factories import EditorialPageFactory, EditorialTypeFactory
 from rca.editorial.models import EditorialPageTypePlacement
@@ -312,7 +314,10 @@ class EventDetailPageMobilePriceTests(WagtailPageTestCase):
         self.home_page = HomePage.objects.first()
 
     def test_shows_cost_when_set(self):
-        page = EventDetailPageFactory(parent=self.home_page, event_cost="£200-500")
+        # Use a known title, because the factory's random title can contain "Free".
+        page = EventDetailPageFactory(
+            parent=self.home_page, title="Paid event", event_cost="£200-500"
+        )
         response = self.client.get(page.url)
         self.assertContains(response, "£200-500")
         self.assertNotContains(response, "Free")

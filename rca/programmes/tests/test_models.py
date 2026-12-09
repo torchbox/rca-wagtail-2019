@@ -1,7 +1,9 @@
-import wagtail_factories
 from django.test import TestCase
+
 from wagtail.images.tests.utils import get_test_image_file
 from wagtail.test.utils import WagtailPageTestCase
+
+import wagtail_factories
 
 from rca.home.models import HomePage
 from rca.images.models import CustomImage
@@ -16,7 +18,9 @@ from rca.programmes.models import (
     ProgrammePageDegreeLevel,
     ProgrammeStudyMode,
 )
+from rca.scholarships.factories import ScholarshipFactory
 from rca.standardpages.models import IndexPage, InformationPage
+from rca.utils.tests.utils import QueryCountMixin
 
 
 class TestProgrammePageFactories(TestCase):
@@ -181,3 +185,66 @@ class TestProgrammeStudyMode(TestCase):
         with self.assertRaises(ValueError):
             mode = ProgrammeStudyMode(title="Hybrid")
             mode.save()
+
+
+class ProgrammePageScholarshipItemsTests(QueryCountMixin, TestCase):
+    def setUp(self):
+        home_page = HomePage.objects.first()
+        self.page = ProgrammePageFactory(parent=home_page, title="Sculpture")
+        self.ma = DegreeLevelFactory(title="MA")
+        self.mfa = DegreeLevelFactory(title="MFA")
+
+        self.multi_level = ProgrammePageFactory(
+            parent=home_page, title="Contemporary Art Practice", degree_level=None
+        )
+        ProgrammePageDegreeLevel.objects.create(
+            source_page=self.multi_level, level=self.mfa, sort_order=1
+        )
+        ProgrammePageDegreeLevel.objects.create(
+            source_page=self.multi_level, level=self.ma, sort_order=0
+        )
+        self.single_level = ProgrammePageFactory(
+            parent=home_page, title="Painting", degree_level=self.ma
+        )
+        self.no_level = ProgrammePageFactory(
+            parent=home_page, title="Print", degree_level=None
+        )
+        self.draft = ProgrammePageFactory(parent=home_page, title="Draft", live=False)
+
+        self.scholarship = ScholarshipFactory(
+            eligable_programmes=[
+                self.page,
+                self.multi_level,
+                self.single_level,
+                self.no_level,
+                self.draft,
+            ]
+        )
+
+    def eligible_programmes(self):
+        page = ProgrammePage.objects.get(pk=self.page.pk)
+        [item] = page.scholarship_items
+        return item["value"]["eligible_programmes"].split(", ")
+
+    def test_eligible_programmes_are_listed_by_full_title(self):
+        self.assertCountEqual(
+            self.eligible_programmes(),
+            [
+                str(ProgrammePage.objects.get(pk=self.page.pk)),
+                "Contemporary Art Practice MA/MFA",
+                "Painting MA",
+                "Print ",
+            ],
+        )
+
+    def test_draft_programmes_are_not_listed(self):
+        self.assertNotIn("Draft", " ".join(self.eligible_programmes()))
+
+    def test_query_count_does_not_grow_with_eligible_programmes(self):
+        self.assertQueryCountDoesNotGrow(
+            # A fresh page each time, as scholarship_items is a cached_property.
+            action=lambda: ProgrammePage.objects.get(pk=self.page.pk).scholarship_items,
+            grow=lambda: self.scholarship.eligable_programmes.add(
+                *ProgrammePageFactory.create_batch(5, parent=HomePage.objects.first())
+            ),
+        )
