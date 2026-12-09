@@ -18,10 +18,6 @@ All notable changes to this project will be documented in this file.
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Fix the scroll icon's transition
 - [R1-405](https://torchbox.atlassian.net/browse/R1-405) Reduce memory use and database queries on programme pages, search and listing pages
 
-### Added
-
-- ...
-
 ### Changed
 
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Wagtail 8.1 Quarterly Upgrade
@@ -29,9 +25,11 @@ All notable changes to this project will be documented in this file.
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) wagtail-personalisation now uses the upstream 1.0.0 release instead of the Torchbox fork
 - [R1-403](https://torchbox.atlassian.net/browse/R1-403) Move the tooling to uv, ruff, pnpm and Biome, replacing Poetry, black, flake8, isort, npm and ESLint
 
-### Removed
+## 2026-12-03
 
-- ...
+### Security
+
+- [R1-410](https://torchbox.atlassian.net/browse/R1-410) Security update: Django 5.2.20 (CVE-2026-124827, CVE-2026-132092 and 5 others), oauthlib 4.0.1 (1 CVE) and soupsieve 4.1.3 (3 CVEs)
 
 ## 2026-11-24
 
