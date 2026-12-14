@@ -70,39 +70,33 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
     def dispatch(self, *args, **kwargs):
         return super().dispatch(*args, **kwargs)
 
-    def get_qs_data(self, query):
+    def get_qs_courses(self):
         response = requests.get(
-            f"{settings.QS_API_ENDPOINT}/{query}",
+            f"{settings.QS_API_ENDPOINT}/courses",
             auth=(settings.QS_API_USERNAME, settings.QS_API_PASSWORD),
             timeout=10,
         )
         response.raise_for_status()
         return response.json()
 
-    def match_qs_courses(self, programmes, qs_courses):
-        """Return the programmes' QS course codes, and the programmes QS doesn't list."""
-        course_codes = []
-        unrecognised_programmes = []
-        for programme in programmes:
-            course_code = next(
-                (
-                    course["code"]
-                    for course in qs_courses
-                    if course["codeExternal"] == str(programme.qs_code)
-                ),
-                None,
-            )
-            if course_code is None:
-                unrecognised_programmes.append(programme)
-            elif course_code not in course_codes:
-                course_codes.append(course_code)
-        return course_codes, unrecognised_programmes
-
     def post_qs(self, form_data):
         # Get data from QS student enquiry endpoint for matching up selected programmes
-        course_codes, unrecognised_programmes = self.match_qs_courses(
-            form_data["programmes"], self.get_qs_data(query="courses")
-        )
+        qs_courses = {
+            course["codeExternal"]: course["code"] for course in self.get_qs_courses()
+        }
+        course_codes = []
+        unrecognised_programmes = []
+        for programme in form_data["programmes"]:
+            if course_code := qs_courses.get(str(programme.qs_code)):
+                course_codes.append(course_code)
+            else:
+                unrecognised = (
+                    f"{programme_degree_level_label(programme)} ({programme.qs_code})"
+                )
+                unrecognised_programmes.append(unrecognised)
+                # The programme is part of the message so that Sentry raises a
+                # separate issue for each one.
+                logger.error(f"Programme not found in QS course list: {unrecognised}")
 
         data = {
             "FirstName": form_data["first_name"],
@@ -131,15 +125,12 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
         }
 
         if course_codes:
-            data["Course"] = ",".join(course_codes)
+            data["Course"] = ",".join(dict.fromkeys(course_codes))
 
         if unrecognised_programmes:
-            unrecognised = ", ".join(
-                f"{programme_degree_level_label(programme)} ({programme.qs_code})"
-                for programme in unrecognised_programmes
+            data["Notes"] += (
+                f"; Programmes not found in QS: {', '.join(unrecognised_programmes)}"
             )
-            logger.error("Programmes not found in QS course list: %s", unrecognised)
-            data["Notes"] += f"; Programmes not found in QS: {unrecognised}"
 
         if enquiry_questions := form_data["enquiry_questions"]:
             data["Notes"] += f"; Enquiry questions: {enquiry_questions}"
