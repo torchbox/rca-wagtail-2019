@@ -182,8 +182,103 @@ class EnquireToStudyFormViewQSTest(TestCase):
             patch("rca.enquire_to_study.views.requests.post")
         )
 
-    def submit(self, *programmes):
-        return self.client.post(self.url, get_form_data(*programmes))
+    def submit(self, *programmes, **overrides):
+        return self.client.post(self.url, get_form_data(*programmes) | overrides)
+
+    def test_enquiry_is_sent_to_qs(self):
+        response = self.submit(
+            self.recognised,
+            country_of_residence="CA",
+            country_of_citizenship="DE",
+            is_notification_opt_in=True,
+        )
+
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        self.qs_post.assert_called_once_with(
+            "https://qs.example.com/EnquiryApi/studentEnquiries",
+            json={
+                "FirstName": "Monty",
+                "LastName": "Python",
+                "EmailAddress": "montypython@holygrail.com",
+                "MobileNumber": "1||2125552368",
+                "Address": "|||Bristol||",
+                "CountryOfResidence": "CAN",
+                "CountryOfCitizenship": "GER",
+                "subscribedToDirectEmails": True,
+                "subscribedToDirectPhoneCalls": False,
+                "subscribedToDirectSMS": False,
+                "Source": "RCA Website Webform",
+                "Intake": "jan-18",
+                "Course": "105-ma-animation",
+                "Notes": (
+                    "Enquiry reason: Fees; Enquiry questions: What is your name?"
+                ),
+                "tags": [
+                    {
+                        "TagType": "Source",
+                        "Tag": "rca_wf_xx_RCA Webform Submission_xx_xx_xx-xx-xx",
+                    }
+                ],
+                "consents": [
+                    {
+                        "Consent": True,
+                        "ConsentType": "is_read_data_protection_policy",
+                    }
+                ],
+            },
+            auth=("username", "password"),
+            timeout=10,
+        )
+
+    def test_enquiry_is_saved_after_it_is_sent(self):
+        self.submit(self.recognised)
+
+        self.qs_post.assert_called_once()
+        submission = EnquiryFormSubmission.objects.get()
+        self.assertEqual(submission.email, "montypython@holygrail.com")
+
+    @override_settings(QS_API_PASSWORD=None)
+    def test_enquiry_is_only_saved_when_qs_is_not_configured(self):
+        response = self.submit(self.recognised)
+
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        self.qs_get.assert_not_called()
+        self.qs_post.assert_not_called()
+        self.assertEqual(EnquiryFormSubmission.objects.count(), 1)
+
+    def test_visitor_is_not_subscribed_to_emails_unless_they_opt_in(self):
+        self.submit(self.recognised)
+
+        enquiry = self.qs_post.call_args.kwargs["json"]
+        self.assertIs(enquiry["subscribedToDirectEmails"], False)
+
+    def test_notes_only_have_the_reason_when_there_are_no_questions(self):
+        self.submit(self.recognised, enquiry_questions="")
+
+        enquiry = self.qs_post.call_args.kwargs["json"]
+        self.assertEqual(enquiry["Notes"], "Enquiry reason: Fees")
+
+    def test_country_without_an_ioc_code_is_left_out(self):
+        # Macau and Gibraltar have no IOC code, so QS isn't told the country.
+        response = self.submit(
+            self.recognised, country_of_residence="MO", country_of_citizenship="GI"
+        )
+
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        enquiry = self.qs_post.call_args.kwargs["json"]
+        self.assertNotIn("CountryOfResidence", enquiry)
+        self.assertNotIn("CountryOfCitizenship", enquiry)
+
+    def test_multiple_courses_are_separated_by_commas(self):
+        self.qs_get.return_value.json.return_value = [
+            {"code": "105-ma-animation", "codeExternal": "105"},
+            {"code": "297-ma-design-products", "codeExternal": "297"},
+        ]
+
+        self.submit(self.recognised, create_programme("Design Products", "297"))
+
+        enquiry = self.qs_post.call_args.kwargs["json"]
+        self.assertEqual(enquiry["Course"], "105-ma-animation,297-ma-design-products")
 
     def test_programmes_sharing_a_qs_course_send_it_once(self):
         self.submit(self.recognised, create_programme("Animation Online", "105"))
@@ -243,6 +338,18 @@ class EnquireToStudyFormViewQSTest(TestCase):
                 )
                 self.assertNotContains(response, "amend the fields highlighted below")
                 self.assertContains(response, "montypython@holygrail.com")
+                self.assertFalse(EnquiryFormSubmission.objects.exists())
+
+    def test_visitor_is_asked_to_try_again_when_qs_does_not_respond(self):
+        for name, request in (("courses", self.qs_get), ("enquiry", self.qs_post)):
+            with (
+                self.subTest(name),
+                patch.object(request, "side_effect", requests.Timeout),
+                self.assertLogs("rca.enquire_to_study.views", level="ERROR"),
+            ):
+                response = self.submit(self.recognised)
+
+                self.assertContains(response, "Please try again later.")
                 self.assertFalse(EnquiryFormSubmission.objects.exists())
 
     def test_recognised_programme_is_sent_as_its_qs_course(self):
