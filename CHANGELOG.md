@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- [R1-415](https://torchbox.atlassian.net/browse/R1-415) Register your interest enquiries are sent to QS even when a programme's code isn't in the QS course list, and visitors see an error message instead of a server error if QS refuses one
+
 ## 2026-12-09
 
 ### Security
