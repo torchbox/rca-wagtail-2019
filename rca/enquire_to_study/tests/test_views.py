@@ -308,7 +308,7 @@ class EnquireToStudyFormViewQSTest(TestCase):
         self.assertIn("Digital Narrative Arts MA (296)", enquiry["Notes"])
 
     def test_each_unrecognised_programme_is_logged_as_its_own_error(self):
-        with self.assertLogs("rca.enquire_to_study.views", level="ERROR") as logs:
+        with self.assertLogs("rca.enquire_to_study.qs", level="ERROR") as logs:
             self.submit(self.unrecognised, create_programme("Design Products", "297"))
 
         self.assertCountEqual(
@@ -353,7 +353,7 @@ class EnquireToStudyFormViewQSTest(TestCase):
                 self.assertFalse(EnquiryFormSubmission.objects.exists())
 
     def test_recognised_programme_is_sent_as_its_qs_course(self):
-        with self.assertNoLogs("rca.enquire_to_study.views", level="ERROR"):
+        with self.assertNoLogs("rca.enquire_to_study.qs", level="ERROR"):
             response = self.submit(self.recognised)
 
         self.assertEqual(response.status_code, HTTPStatus.FOUND)
