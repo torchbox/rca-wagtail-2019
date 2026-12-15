@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- [R1-416](https://torchbox.atlassian.net/browse/R1-416) Register your interest enquiries are sent to QS's HubSpot API instead of the legacy Enquiry API, with each programme's course name instead of its QS code
+
 ### Fixed
 
 - Fix the GitHub Pages docs build, which failed on Django template tags in the back-end testing docs
