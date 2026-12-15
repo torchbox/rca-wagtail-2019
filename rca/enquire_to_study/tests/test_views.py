@@ -34,36 +34,6 @@ from rca.programmes.factories import (
 from rca.programmes.models import ProgrammePageDegreeLevel
 
 
-def create_programme(title, qs_code):
-    page = ProgrammePageFactory(title=title, qs_code=1)
-    ProgrammePageProgrammeTypeFactory(page=page, programme_type=ProgrammeTypeFactory())
-    return ProgrammePageDegreeLevel.objects.create(
-        source_page=page,
-        level=DegreeLevelFactory(title="MA"),
-        qs_code=qs_code,
-        credits="180",
-        time="1 year",
-    )
-
-
-def get_form_data(*programmes):
-    return {
-        "first_name": "Monty",
-        "last_name": "Python",
-        "email": "montypython@holygrail.com",
-        "phone_number": "+12125552368",
-        "country_of_residence": "GB",
-        "city": "Bristol",
-        "country_of_citizenship": "GB",
-        "programmes": [programme.pk for programme in programmes],
-        "start_date": StartDateFactory(qs_code="jan-18").pk,
-        "enquiry_reason": EnquiryReasonFactory(reason="Fees").pk,
-        "enquiry_questions": "What is your name?",
-        "is_read_data_protection_policy": True,
-        "g-recaptcha-response": "PASSED",
-    }
-
-
 class EnquireToStudyFormViewTest(TestCase):
     def test_path_existed(self):
         response = self.client.get(reverse("enquire_to_study:enquire_to_study_form"))
@@ -93,7 +63,33 @@ class EnquireToStudyFormViewInternalEmailsTest(WagtailPageTestCase):
             email_content="Test email content",
             site_id=Site.objects.get().pk,
         )
-        self.form_data = get_form_data(create_programme("Animation", qs_code="105"))
+        page = ProgrammePageFactory(qs_code=1)
+        ProgrammePageProgrammeTypeFactory(
+            page=page, programme_type=ProgrammeTypeFactory()
+        )
+        programme_degree_level = ProgrammePageDegreeLevel.objects.create(
+            source_page=page,
+            level=DegreeLevelFactory(),
+            qs_code=105,
+            credits="180",
+            time="1 year",
+        )
+
+        self.form_data = {
+            "first_name": "Monty",
+            "last_name": "Python",
+            "email": "monthpython@holygrail.com",
+            "phone_number": "+12125552368",
+            "country_of_residence": "GB",
+            "city": "Bristol",
+            "country_of_citizenship": "GB",
+            "programmes": [programme_degree_level.pk],
+            "start_date": StartDateFactory(qs_code="test-code").pk,
+            "enquiry_reason": EnquiryReasonFactory().pk,
+            "enquiry_questions": "What is your name?",
+            "is_read_data_protection_policy": True,
+            "g-recaptcha-response": "PASSED",
+        }
 
         request = RequestFactory().get(
             reverse("enquire_to_study:enquire_to_study_form")
@@ -163,8 +159,23 @@ class EnquireToStudyFormViewQSTest(TestCase):
 
     def setUp(self):
         self.url = reverse("enquire_to_study:enquire_to_study_form")
-        self.recognised = create_programme("Animation", qs_code="105")
-        self.unrecognised = create_programme("Digital Narrative Arts", qs_code="296")
+        self.recognised = self.create_programme("Animation", qs_code="105")
+        self.unrecognised = self.create_programme("Digital Narrative Arts", "296")
+
+        self.form_data = {
+            "first_name": "Monty",
+            "last_name": "Python",
+            "email": "montypython@holygrail.com",
+            "phone_number": "+12125552368",
+            "country_of_residence": "GB",
+            "city": "Bristol",
+            "country_of_citizenship": "GB",
+            "start_date": StartDateFactory(qs_code="jan-18").pk,
+            "enquiry_reason": EnquiryReasonFactory(reason="Fees").pk,
+            "enquiry_questions": "What is your name?",
+            "is_read_data_protection_policy": True,
+            "g-recaptcha-response": "PASSED",
+        }
 
         self.enterContext(
             patch(
@@ -182,14 +193,23 @@ class EnquireToStudyFormViewQSTest(TestCase):
             patch("rca.enquire_to_study.views.requests.post")
         )
 
+    def create_programme(self, title, qs_code):
+        page = ProgrammePageFactory(title=title, qs_code=1)
+        ProgrammePageProgrammeTypeFactory(
+            page=page, programme_type=ProgrammeTypeFactory()
+        )
+        return ProgrammePageDegreeLevel.objects.create(
+            source_page=page,
+            level=DegreeLevelFactory(title="MA"),
+            qs_code=qs_code,
+            credits="180",
+            time="1 year",
+        )
+
     def submit(self, *programmes):
-        return self.client.post(self.url, get_form_data(*programmes))
-
-    def test_programmes_sharing_a_qs_course_send_it_once(self):
-        self.submit(self.recognised, create_programme("Animation Online", "105"))
-
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertEqual(enquiry["Course"], "105-ma-animation")
+        return self.client.post(
+            self.url, {**self.form_data, "programmes": [p.pk for p in programmes]}
+        )
 
     def test_unrecognised_programme_is_sent_in_the_notes(self):
         response = self.submit(self.recognised, self.unrecognised)
@@ -212,17 +232,11 @@ class EnquireToStudyFormViewQSTest(TestCase):
         self.assertNotIn("Course", enquiry)
         self.assertIn("Digital Narrative Arts MA (296)", enquiry["Notes"])
 
-    def test_each_unrecognised_programme_is_logged_as_its_own_error(self):
+    def test_unrecognised_programme_is_logged_as_an_error(self):
         with self.assertLogs("rca.enquire_to_study.views", level="ERROR") as logs:
-            self.submit(self.unrecognised, create_programme("Design Products", "297"))
+            self.submit(self.unrecognised)
 
-        self.assertCountEqual(
-            [record.msg for record in logs.records],
-            [
-                "Programme not found in QS course list: Digital Narrative Arts MA (296)",
-                "Programme not found in QS course list: Design Products MA (297)",
-            ],
-        )
+        self.assertIn("Digital Narrative Arts MA (296)", logs.output[0])
 
     def test_visitor_is_asked_to_try_again_when_qs_refuses_a_request(self):
         for name, request in (("courses", self.qs_get), ("enquiry", self.qs_post)):

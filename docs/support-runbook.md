@@ -32,9 +32,9 @@ The Azure environment is handled by RCA. If we need to update keys or redirect U
 
 The form sends each enquiry to QS. Each award on a programme page (Key details tab, Degree levels) has a QS code, and the form looks it up in the `/courses` list from the QS API. The endpoint is an env var in Heroku.
 
-### Sentry: "Programme not found in QS course list"
+### Sentry: "Programmes not found in QS course list"
 
-A visitor picked a programme whose code isn't in the QS list. The enquiry still goes to QS, but that programme is named in its notes instead of being set as a course. Each programme gets its own Sentry issue.
+A visitor picked a programme whose code isn't in the QS list. The enquiry still goes to QS, but that programme is named in its notes instead of being set as a course.
 
 Compare the code in the error with the QS list:
 
@@ -44,8 +44,6 @@ Compare the code in the error with the QS list:
 ### Sentry: "Enquiry could not be sent to QS"
 
 QS refused the enquiry or didn't respond. The visitor was asked to try again later, and the enquiry isn't saved in Wagtail. The exception in Sentry has the response status.
-
-If QS is up and it only happens for one start date, check that start date's code. Start dates are snippets in Wagtail, and their QS code is sent as the intake without being checked first. Compare it with the `/Intakes` list from the QS API.
 
 ## Personalised CTAs
 
