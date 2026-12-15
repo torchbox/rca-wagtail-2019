@@ -18,6 +18,10 @@ class Course:
     code_external: str
 
 
+# django-countries only provides the IOC to ISO mapping.
+ISO_TO_IOC = {value: key for key, value in IOC_TO_ISO.items()}
+
+
 def get_courses() -> list[Course]:
     response = requests.get(
         f"{settings.QS_API_ENDPOINT}/courses",
@@ -36,14 +40,11 @@ def get_courses() -> list[Course]:
     return courses
 
 
-def send_enquiry(form_data: dict[str, Any]) -> None:
-    # Get data from QS student enquiry endpoint for matching up selected programmes
-    qs_courses = {course.code_external: course.code for course in get_courses()}
-
+def match_courses(courses: dict[str, str], programmes) -> tuple[list[str], list[str]]:
     course_codes = []
     unrecognised_programmes = []
-    for programme in form_data["programmes"]:
-        if course_code := qs_courses.get(str(programme.qs_code)):
+    for programme in programmes:
+        if course_code := courses.get(str(programme.qs_code)):
             course_codes.append(course_code)
         else:
             unrecognised = (
@@ -54,7 +55,25 @@ def send_enquiry(form_data: dict[str, Any]) -> None:
             # separate issue for each one.
             logger.error(f"Programme not found in QS course list: {unrecognised}")
 
-    data = {
+    return course_codes, unrecognised_programmes
+
+
+def build_enquiry(form_data: dict[str, Any]) -> dict[str, Any]:
+    # Get data from QS student enquiry endpoint for matching up selected programmes
+    qs_courses = {course.code_external: course.code for course in get_courses()}
+    course_codes, unrecognised_programmes = match_courses(
+        qs_courses, form_data["programmes"]
+    )
+
+    notes = [f"Enquiry reason: {form_data['enquiry_reason'].reason}"]
+    if unrecognised_programmes:
+        notes.append(
+            f"Programmes not found in QS: {', '.join(unrecognised_programmes)}"
+        )
+    if enquiry_questions := form_data["enquiry_questions"]:
+        notes.append(f"Enquiry questions: {enquiry_questions}")
+
+    enquiry = {
         "FirstName": form_data["first_name"],
         "LastName": form_data["last_name"],
         "EmailAddress": form_data["email"],
@@ -65,7 +84,7 @@ def send_enquiry(form_data: dict[str, Any]) -> None:
         "subscribedToDirectSMS": False,
         "Source": "RCA Website Webform",
         "Intake": form_data["start_date"].qs_code,
-        "Notes": f"Enquiry reason: {form_data['enquiry_reason'].reason}",
+        "Notes": "; ".join(notes),
         "tags": [
             {
                 "TagType": "Source",
@@ -81,26 +100,21 @@ def send_enquiry(form_data: dict[str, Any]) -> None:
     }
 
     if course_codes:
-        data["Course"] = ",".join(dict.fromkeys(course_codes))
+        enquiry["Course"] = ",".join(dict.fromkeys(course_codes))
 
-    if unrecognised_programmes:
-        data["Notes"] += (
-            f"; Programmes not found in QS: {', '.join(unrecognised_programmes)}"
-        )
+    # QS expects IOC country codes, e.g. CAN rather than CA.
+    if country_of_citizenship := ISO_TO_IOC.get(form_data["country_of_citizenship"]):
+        enquiry["CountryOfCitizenship"] = country_of_citizenship
+    if country_of_residence := ISO_TO_IOC.get(form_data["country_of_residence"]):
+        enquiry["CountryOfResidence"] = country_of_residence
 
-    if enquiry_questions := form_data["enquiry_questions"]:
-        data["Notes"] += f"; Enquiry questions: {enquiry_questions}"
+    return enquiry
 
-    # USE IOC format to send data, eg CA (Canada) Should be CAN
-    for k, v in IOC_TO_ISO.items():
-        if v == form_data["country_of_citizenship"]:
-            data["CountryOfCitizenship"] = k
-        if v == form_data["country_of_residence"]:
-            data["CountryOfResidence"] = k
 
+def send_enquiry(enquiry: dict[str, Any]) -> None:
     response = requests.post(
         f"{settings.QS_API_ENDPOINT}/studentEnquiries",
-        json=data,
+        json=enquiry,
         auth=(settings.QS_API_USERNAME, settings.QS_API_PASSWORD),
         timeout=10,
     )

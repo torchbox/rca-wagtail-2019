@@ -144,7 +144,8 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
 
         if settings.QS_API_PASSWORD:
             try:
-                qs.send_enquiry(form.cleaned_data)
+                enquiry = qs.build_enquiry(form.cleaned_data)
+                qs.send_enquiry(enquiry)
             except requests.RequestException:
                 logger.exception("Enquiry could not be sent to QS")
                 form.add_error(
