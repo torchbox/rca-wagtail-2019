@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from http import HTTPStatus
 from unittest.mock import patch
@@ -153,18 +154,18 @@ class EnquireToStudyFormViewInternalEmailsTest(WagtailPageTestCase):
 
 
 @override_settings(
-    QS_API_ENDPOINT="https://qs.example.com/EnquiryApi",
-    QS_API_USERNAME="username",
-    QS_API_PASSWORD="password",  # pragma: allowlist secret
+    QS_HUBSPOT_API_BASE_URL="https://hubspot.example.com/crm/v3/objects/",
+    QS_HUBSPOT_OBJECT_ID="2-123",
+    QS_HUBSPOT_TOKEN="pat-token",  # pragma: allowlist secret
+    QS_HUBSPOT_IMPORT_NAME="Enquiry API Import - RCA Website Webform",
     RCA_DNR_EMAIL=None,
 )
 class EnquireToStudyFormViewQSTest(TestCase):
-    """Submit the form with the QS API mocked at the HTTP boundary."""
+    """Submit the form with QS's HubSpot API mocked at the HTTP boundary."""
 
     def setUp(self):
         self.url = reverse("enquire_to_study:enquire_to_study_form")
-        self.recognised = create_programme("Animation", qs_code="105")
-        self.unrecognised = create_programme("Digital Narrative Arts", qs_code="296")
+        self.form_data = get_form_data(create_programme("Animation", qs_code="105"))
 
         self.enterContext(
             patch(
@@ -172,194 +173,54 @@ class EnquireToStudyFormViewQSTest(TestCase):
                 return_value=RecaptchaResponse(is_valid=True),
             )
         )
-        self.qs_get = self.enterContext(
-            patch("rca.enquire_to_study.views.requests.get")
-        )
-        self.qs_get.return_value.json.return_value = [
-            {"code": "105-ma-animation", "codeExternal": "105"}
-        ]
-        self.qs_post = self.enterContext(
-            patch("rca.enquire_to_study.views.requests.post")
+        self.hubspot_post = self.enterContext(
+            patch("rca.enquire_to_study.qs.requests.post")
         )
 
-    def submit(self, *programmes, **overrides):
-        return self.client.post(self.url, get_form_data(*programmes) | overrides)
+    def test_enquiry_is_sent_to_hubspot_and_saved(self):
+        response = self.client.post(self.url, self.form_data)
 
-    def test_enquiry_is_sent_to_qs(self):
-        response = self.submit(
-            self.recognised,
-            country_of_residence="CA",
-            country_of_citizenship="DE",
-            is_notification_opt_in=True,
+        self.assertRedirects(
+            response, "/register-your-interest/thanks", fetch_redirect_response=False
         )
-
-        self.assertEqual(response.status_code, HTTPStatus.FOUND)
-        self.qs_post.assert_called_once_with(
-            "https://qs.example.com/EnquiryApi/studentEnquiries",
-            json={
-                "FirstName": "Monty",
-                "LastName": "Python",
-                "EmailAddress": "montypython@holygrail.com",
-                "MobileNumber": "1||2125552368",
-                "Address": "|||Bristol||",
-                "CountryOfResidence": "CAN",
-                "CountryOfCitizenship": "GER",
-                "subscribedToDirectEmails": True,
-                "subscribedToDirectPhoneCalls": False,
-                "subscribedToDirectSMS": False,
-                "Source": "RCA Website Webform",
-                "Intake": "jan-18",
-                "Course": "105-ma-animation",
-                "Notes": (
-                    "Enquiry reason: Fees; Enquiry questions: What is your name?"
-                ),
-                "tags": [
-                    {
-                        "TagType": "Source",
-                        "Tag": "rca_wf_xx_RCA Webform Submission_xx_xx_xx-xx-xx",
-                    }
-                ],
-                "consents": [
-                    {
-                        "Consent": True,
-                        "ConsentType": "is_read_data_protection_policy",
-                    }
-                ],
-            },
-            auth=("username", "password"),
-            timeout=10,
-        )
-
-    def test_enquiry_is_saved_after_it_is_sent(self):
-        self.submit(self.recognised)
-
-        self.qs_post.assert_called_once()
+        self.hubspot_post.assert_called_once()
+        properties = self.hubspot_post.call_args.kwargs["json"]["properties"]
+        enquiry = json.loads(properties["raw_row_json"])
+        self.assertEqual(enquiry["EmailAddress"], "montypython@holygrail.com")
+        self.assertEqual(enquiry["Course"], "Animation MA")
         submission = EnquiryFormSubmission.objects.get()
         self.assertEqual(submission.email, "montypython@holygrail.com")
 
-    @override_settings(QS_API_PASSWORD=None)
-    def test_enquiry_is_only_saved_when_qs_is_not_configured(self):
-        response = self.submit(self.recognised)
+    @override_settings(QS_HUBSPOT_TOKEN=None)
+    def test_enquiry_is_only_saved_when_hubspot_is_not_configured(self):
+        response = self.client.post(self.url, self.form_data)
 
         self.assertEqual(response.status_code, HTTPStatus.FOUND)
-        self.qs_get.assert_not_called()
-        self.qs_post.assert_not_called()
+        self.hubspot_post.assert_not_called()
         self.assertEqual(EnquiryFormSubmission.objects.count(), 1)
 
-    def test_visitor_is_not_subscribed_to_emails_unless_they_opt_in(self):
-        self.submit(self.recognised)
+    def test_visitor_is_asked_to_try_again_when_hubspot_refuses_the_enquiry(self):
+        self.hubspot_post.return_value.raise_for_status.side_effect = requests.HTTPError
 
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertIs(enquiry["subscribedToDirectEmails"], False)
+        with self.assertLogs("rca.enquire_to_study.views", level="ERROR"):
+            response = self.client.post(self.url, self.form_data)
 
-    def test_notes_only_have_the_reason_when_there_are_no_questions(self):
-        self.submit(self.recognised, enquiry_questions="")
-
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertEqual(enquiry["Notes"], "Enquiry reason: Fees")
-
-    def test_country_without_an_ioc_code_is_left_out(self):
-        # Macau and Gibraltar have no IOC code, so QS isn't told the country.
-        response = self.submit(
-            self.recognised, country_of_residence="MO", country_of_citizenship="GI"
+        self.assertContains(
+            response,
+            "Sorry, we couldn&#x27;t submit your enquiry. Please try again later.",
         )
+        self.assertNotContains(response, "amend the fields highlighted below")
+        self.assertContains(response, "montypython@holygrail.com")
+        self.assertFalse(EnquiryFormSubmission.objects.exists())
 
-        self.assertEqual(response.status_code, HTTPStatus.FOUND)
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertNotIn("CountryOfResidence", enquiry)
-        self.assertNotIn("CountryOfCitizenship", enquiry)
+    def test_visitor_is_asked_to_try_again_when_hubspot_does_not_respond(self):
+        self.hubspot_post.side_effect = requests.Timeout
 
-    def test_multiple_courses_are_separated_by_commas(self):
-        self.qs_get.return_value.json.return_value = [
-            {"code": "105-ma-animation", "codeExternal": "105"},
-            {"code": "297-ma-design-products", "codeExternal": "297"},
-        ]
+        with self.assertLogs("rca.enquire_to_study.views", level="ERROR"):
+            response = self.client.post(self.url, self.form_data)
 
-        self.submit(self.recognised, create_programme("Design Products", "297"))
-
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertEqual(enquiry["Course"], "105-ma-animation,297-ma-design-products")
-
-    def test_programmes_sharing_a_qs_course_send_it_once(self):
-        self.submit(self.recognised, create_programme("Animation Online", "105"))
-
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertEqual(enquiry["Course"], "105-ma-animation")
-
-    def test_unrecognised_programme_is_sent_in_the_notes(self):
-        response = self.submit(self.recognised, self.unrecognised)
-
-        self.assertEqual(response.status_code, HTTPStatus.FOUND)
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertEqual(enquiry["Course"], "105-ma-animation")
-        self.assertEqual(
-            enquiry["Notes"],
-            "Enquiry reason: Fees; "
-            "Programmes not found in QS: Digital Narrative Arts MA (296); "
-            "Enquiry questions: What is your name?",
-        )
-
-    def test_enquiry_is_sent_without_a_course_when_none_are_recognised(self):
-        response = self.submit(self.unrecognised)
-
-        self.assertEqual(response.status_code, HTTPStatus.FOUND)
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertNotIn("Course", enquiry)
-        self.assertIn("Digital Narrative Arts MA (296)", enquiry["Notes"])
-
-    def test_each_unrecognised_programme_is_logged_as_its_own_error(self):
-        with self.assertLogs("rca.enquire_to_study.qs", level="ERROR") as logs:
-            self.submit(self.unrecognised, create_programme("Design Products", "297"))
-
-        self.assertCountEqual(
-            [record.msg for record in logs.records],
-            [
-                "Programme not found in QS course list: Digital Narrative Arts MA (296)",
-                "Programme not found in QS course list: Design Products MA (297)",
-            ],
-        )
-
-    def test_visitor_is_asked_to_try_again_when_qs_refuses_a_request(self):
-        for name, request in (("courses", self.qs_get), ("enquiry", self.qs_post)):
-            with (
-                self.subTest(name),
-                patch.object(
-                    request.return_value,
-                    "raise_for_status",
-                    side_effect=requests.HTTPError,
-                ),
-                self.assertLogs("rca.enquire_to_study.views", level="ERROR"),
-            ):
-                response = self.submit(self.recognised)
-
-                self.assertContains(
-                    response,
-                    "Sorry, we couldn&#x27;t submit your enquiry. Please try again later.",
-                )
-                self.assertNotContains(response, "amend the fields highlighted below")
-                self.assertContains(response, "montypython@holygrail.com")
-                self.assertFalse(EnquiryFormSubmission.objects.exists())
-
-    def test_visitor_is_asked_to_try_again_when_qs_does_not_respond(self):
-        for name, request in (("courses", self.qs_get), ("enquiry", self.qs_post)):
-            with (
-                self.subTest(name),
-                patch.object(request, "side_effect", requests.Timeout),
-                self.assertLogs("rca.enquire_to_study.views", level="ERROR"),
-            ):
-                response = self.submit(self.recognised)
-
-                self.assertContains(response, "Please try again later.")
-                self.assertFalse(EnquiryFormSubmission.objects.exists())
-
-    def test_recognised_programme_is_sent_as_its_qs_course(self):
-        with self.assertNoLogs("rca.enquire_to_study.qs", level="ERROR"):
-            response = self.submit(self.recognised)
-
-        self.assertEqual(response.status_code, HTTPStatus.FOUND)
-        enquiry = self.qs_post.call_args.kwargs["json"]
-        self.assertEqual(enquiry["Course"], "105-ma-animation")
-        self.assertNotIn("not found in QS", enquiry["Notes"])
+        self.assertContains(response, "Please try again later.")
+        self.assertFalse(EnquiryFormSubmission.objects.exists())
 
 
 class EnquireToStudyFormThanksViewTest(TestCase):

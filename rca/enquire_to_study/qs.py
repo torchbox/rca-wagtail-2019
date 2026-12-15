@@ -1,5 +1,5 @@
+import json
 import logging
-from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
@@ -11,67 +11,92 @@ from .forms import programme_degree_level_label
 
 logger = logging.getLogger(__name__)
 
-
-@dataclass(frozen=True)
-class Course:
-    code: str
-    code_external: str
-
-
 # django-countries only provides the IOC to ISO mapping.
 ISO_TO_IOC = {value: key for key, value in IOC_TO_ISO.items()}
 
+# QS expect this schema verbatim. Don't change it, including keys whose casing
+# differs from the enquiry's.
+HEADERS_SCHEMA = {
+    "CRMNumber": "string",
+    "FirstName": "string",
+    "LastName": "string",
+    "EmailAddress": "string",
+    "Title": "string",
+    "Gender": "string",
+    "DateOfBirth": "datetime",
+    "CountryOfCitizenship": "string",
+    "CountryOfResidence": "string",
+    "CountryOfBirth": "string",
+    "Address": "string",
+    "HomePhoneNumber": "string",
+    "WorkPhoneNumber": "string",
+    "HomeFaxNumber": "string",
+    "MobileNumber": "string",
+    "isPermanentResident": "boolean",
+    "studentInstitutionID": "string",
+    "Intake": "string",
+    "LevelOfStudy": "string",
+    "Faculty": "string",
+    "AreaOfStudy": "string",
+    "Campus": "string",
+    "Department": "string",
+    "Course": "string",
+    "Notes": "string",
+    "Source": "string",
+    "ReferralSource": "string",
+    "HeatStatus": "string",
+    "subscribedtoDirectEmails": "boolean",
+    "subscribedtoDirectPhoneCalls": "boolean",
+    "subscribedtoDirectSMS": "boolean",
+    "tags": {
+        "type": "array",
+        "items": {"TagType": "string", "Tag": "string"},
+    },
+    "consents": {
+        "type": "array",
+        "items": {"Consent": "boolean", "ConsentType": "string"},
+    },
+    "SurveyResponses": {
+        "type": "array",
+        "items": {"Question": "string", "Answers": "array<string>"},
+    },
+    "mappedSurveyAnswers": {
+        "type": "array",
+        "items": {
+            "surveyId": "number",
+            "questions": {
+                "type": "array",
+                "items": {"questionId": "number", "answers": "array<string>"},
+            },
+        },
+    },
+    "task": {
+        "type": "object",
+        "properties": {
+            "CreateTask": "boolean",
+            "TaskType": "string",
+            "TaskDescription": "string",
+        },
+    },
+    "communicationID": "string",
+}
 
-def get_courses() -> list[Course]:
-    response = requests.get(
-        f"{settings.QS_API_ENDPOINT}/courses",
-        auth=(settings.QS_API_USERNAME, settings.QS_API_PASSWORD),
-        timeout=10,
-    )
-    response.raise_for_status()
-    response_json = response.json()
 
-    courses = []
-    for payload in response_json:
-        courses.append(
-            Course(code=payload["code"], code_external=payload["codeExternal"])
-        )
-
-    return courses
+def is_configured() -> bool:
+    return bool(settings.QS_HUBSPOT_TOKEN)
 
 
-def match_courses(courses: dict[str, str], programmes) -> tuple[list[str], list[str]]:
-    course_codes = []
-    unrecognised_programmes = []
-    for programme in programmes:
-        if course_code := courses.get(str(programme.qs_code)):
-            course_codes.append(course_code)
-        else:
-            unrecognised = (
-                f"{programme_degree_level_label(programme)} ({programme.qs_code})"
-            )
-            unrecognised_programmes.append(unrecognised)
-            # The programme is part of the message so that Sentry raises a
-            # separate issue for each one.
-            logger.error(f"Programme not found in QS course list: {unrecognised}")
-
-    return course_codes, unrecognised_programmes
+def get_course_name(programme) -> str:
+    # QS match courses by name, so this must match the course names in HubSpot.
+    return programme_degree_level_label(programme)
 
 
 def build_enquiry(form_data: dict[str, Any]) -> dict[str, Any]:
-    # Get data from QS student enquiry endpoint for matching up selected programmes
-    qs_courses = {course.code_external: course.code for course in get_courses()}
-    course_codes, unrecognised_programmes = match_courses(
-        qs_courses, form_data["programmes"]
-    )
-
     notes = [f"Enquiry reason: {form_data['enquiry_reason'].reason}"]
-    if unrecognised_programmes:
-        notes.append(
-            f"Programmes not found in QS: {', '.join(unrecognised_programmes)}"
-        )
     if enquiry_questions := form_data["enquiry_questions"]:
         notes.append(f"Enquiry questions: {enquiry_questions}")
+
+    courses = [get_course_name(programme) for programme in form_data["programmes"]]
 
     enquiry = {
         "FirstName": form_data["first_name"],
@@ -97,10 +122,8 @@ def build_enquiry(form_data: dict[str, Any]) -> dict[str, Any]:
                 "ConsentType": "is_read_data_protection_policy",
             }
         ],
+        "Course": ",".join(courses),
     }
-
-    if course_codes:
-        enquiry["Course"] = ",".join(dict.fromkeys(course_codes))
 
     # QS expects IOC country codes, e.g. CAN rather than CA.
     if country_of_citizenship := ISO_TO_IOC.get(form_data["country_of_citizenship"]):
@@ -113,10 +136,18 @@ def build_enquiry(form_data: dict[str, Any]) -> dict[str, Any]:
 
 def send_enquiry(enquiry: dict[str, Any]) -> None:
     response = requests.post(
-        f"{settings.QS_API_ENDPOINT}/studentEnquiries",
-        json=enquiry,
-        auth=(settings.QS_API_USERNAME, settings.QS_API_PASSWORD),
+        f"{settings.QS_HUBSPOT_API_BASE_URL}{settings.QS_HUBSPOT_OBJECT_ID}",
+        json={
+            "properties": {
+                "holding_import_name": settings.QS_HUBSPOT_IMPORT_NAME,
+                "raw_row_json": json.dumps(enquiry),
+                "raw_headers_json": json.dumps(HEADERS_SCHEMA),
+            }
+        },
+        headers={"Authorization": f"Bearer {settings.QS_HUBSPOT_TOKEN}"},
         timeout=10,
     )
-    # If the response was successful, no Exception will be raised
+    if not response.ok:
+        # A warning, so Sentry keeps it as a breadcrumb instead of a separate issue.
+        logger.warning("HubSpot responded %s: %s", response.status_code, response.text)
     response.raise_for_status()

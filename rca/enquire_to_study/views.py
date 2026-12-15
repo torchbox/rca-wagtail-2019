@@ -27,39 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class EnquireToStudyFormView(MetaTitleMixin, FormView):
-    """Custom form with integrations to QS
-
-    Keys can be seen here:
-    https://qs-enrolment-solutions.screenstepslive.com/s/Help/m/enquiryapi/l/889815-application-endpoints#student-enquiry
-
-    All form submissions will create a .models.EnquiryFormSubmission object.
-    {
-            "FirstName": "Kevin",
-            "LastName": "Howbrook",
-            "EmailAddress": "yourmail@mail.com",
-            "MobileNumber": "44||1234567899",
-            "subscribedToDirectEmails": True,
-            "subscribedToDirectPhoneCalls": False,
-            "subscribedToDirectSMS": False,
-            "Source": "RCA Website Webform",
-            "Intake": "jan-18",
-            "Notes": "Enquiry reason: Reason 1",
-            "tags": [{
-                "TagType": "Source",
-                "Tag": "rca_wf_xx_RCA Website Webform_xx_xx_xx-xx-xx"
-            }],
-            "consents": [{
-                "Consent": True,
-                "ConsentType": "is_read_data_protection_policy"
-            }],
-            "CountryOfCitizenship": "CAN",
-            "CountryOfResidence": "CAN",
-            "Address": "|||City||", // We don't record address lines so we only enter the city.
-            "LevelOfStudy": "postgraduate",
-            "Course": "307-graduate-diploma-art-and-design,127-ma-curating-contemporary-art-exhibitions-and-programming"
-        }
-
-    """
+    """Register your interest form, which sends each enquiry to QS."""
 
     meta_title = "Register your interest"
     form_class = EnquireToStudyForm
@@ -142,7 +110,7 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
     def form_valid(self, form):
         country_of_residence = form.cleaned_data["country_of_residence"]
 
-        if settings.QS_API_PASSWORD:
+        if qs.is_configured():
             try:
                 enquiry = qs.build_enquiry(form.cleaned_data)
                 qs.send_enquiry(enquiry)
