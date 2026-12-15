@@ -1,5 +1,6 @@
 import json
 from http import HTTPStatus
+from pathlib import Path
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -10,6 +11,11 @@ from phonenumber_field.phonenumber import PhoneNumber
 from rca.enquire_to_study import qs
 from rca.enquire_to_study.models import EnquiryReason, StartDate
 from rca.programmes.models import DegreeLevel, ProgrammePage, ProgrammePageDegreeLevel
+
+# Copied from QS's spec, so that any change to qs.HEADERS_SCHEMA fails the tests.
+QS_HEADERS_SCHEMA = json.loads(
+    (Path(__file__).parent / "hubspot_headers_schema.json").read_text()
+)
 
 HUBSPOT_SETTINGS = {
     "QS_HUBSPOT_API_BASE_URL": "https://hubspot.example.com/crm/v3/objects/",
@@ -169,7 +175,7 @@ class SendEnquiryTest(SimpleTestCase):
 
         raw_headers_json = self.sent_properties()["raw_headers_json"]
         self.assertIsInstance(raw_headers_json, str)
-        self.assertEqual(json.loads(raw_headers_json), qs.HEADERS_SCHEMA)
+        self.assertEqual(json.loads(raw_headers_json), QS_HEADERS_SCHEMA)
 
     def test_hubspot_response_is_logged_before_raising_when_refused(self):
         response = self.post.return_value
