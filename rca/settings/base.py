@@ -845,10 +845,13 @@ RCA_DNR_EMAIL = env.get("RCA_DNR_EMAIL", None)
 WAGTAILFORMS_HELP_TEXT_ALLOW_HTML = True
 BASIC_AUTH_DISABLE_CONSUMING_AUTHORIZATION_HEADER = True
 
-# QS API
-QS_API_ENDPOINT = env.get("QS_API_ENDPOINT", None)
-QS_API_USERNAME = env.get("QS_API_USERNAME", None)
-QS_API_PASSWORD = env.get("QS_API_PASSWORD", None)
+# QS's HubSpot API, which receives Register your interest enquiries
+QS_HUBSPOT_API_BASE_URL = env.get(
+    "QS_HUBSPOT_API_BASE_URL", "https://api.hubapi.com/crm/v3/objects/"
+)
+QS_HUBSPOT_OBJECT_ID = env.get("QS_HUBSPOT_OBJECT_ID")
+QS_HUBSPOT_TOKEN = env.get("QS_HUBSPOT_TOKEN")
+QS_HUBSPOT_IMPORT_NAME = env.get("QS_HUBSPOT_IMPORT_NAME")
 
 # https://docs.djangoproject.com/en/3.2/ref/settings/#password-reset-timeout
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 90  # 90 days, in seconds, default is 3 days
