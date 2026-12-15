@@ -16,10 +16,10 @@ from django.views.generic import FormView, TemplateView
 from wagtail.admin import messages
 
 import requests
-from django_countries.ioc_data import IOC_TO_ISO
 
 from rca.utils.views import MetaTitleMixin
 
+from . import qs
 from .forms import EnquireToStudyForm, programme_degree_level_label
 from .models import EnquireToStudySettings, EnquiryFormSubmission
 
@@ -27,39 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class EnquireToStudyFormView(MetaTitleMixin, FormView):
-    """Custom form with integrations to QS
-
-    Keys can be seen here:
-    https://qs-enrolment-solutions.screenstepslive.com/s/Help/m/enquiryapi/l/889815-application-endpoints#student-enquiry
-
-    All form submissions will create a .models.EnquiryFormSubmission object.
-    {
-            "FirstName": "Kevin",
-            "LastName": "Howbrook",
-            "EmailAddress": "yourmail@mail.com",
-            "MobileNumber": "44||1234567899",
-            "subscribedToDirectEmails": True,
-            "subscribedToDirectPhoneCalls": False,
-            "subscribedToDirectSMS": False,
-            "Source": "RCA Website Webform",
-            "Intake": "jan-18",
-            "Notes": "Enquiry reason: Reason 1",
-            "tags": [{
-                "TagType": "Source",
-                "Tag": "rca_wf_xx_RCA Website Webform_xx_xx_xx-xx-xx"
-            }],
-            "consents": [{
-                "Consent": True,
-                "ConsentType": "is_read_data_protection_policy"
-            }],
-            "CountryOfCitizenship": "CAN",
-            "CountryOfResidence": "CAN",
-            "Address": "|||City||", // We don't record address lines so we only enter the city.
-            "LevelOfStudy": "postgraduate",
-            "Course": "307-graduate-diploma-art-and-design,127-ma-curating-contemporary-art-exhibitions-and-programming"
-        }
-
-    """
+    """Register your interest form, which sends each enquiry to QS."""
 
     meta_title = "Register your interest"
     form_class = EnquireToStudyForm
@@ -69,96 +37,6 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
     @method_decorator(csrf_exempt)
     def dispatch(self, *args, **kwargs):
         return super().dispatch(*args, **kwargs)
-
-    def get_qs_data(self, query):
-        response = requests.get(
-            f"{settings.QS_API_ENDPOINT}/{query}",
-            auth=(settings.QS_API_USERNAME, settings.QS_API_PASSWORD),
-            timeout=10,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def match_qs_courses(self, programmes, qs_courses):
-        """Return the programmes' QS course codes, and the programmes QS doesn't list."""
-        course_codes = []
-        unrecognised_programmes = []
-        for programme in programmes:
-            course_code = next(
-                (
-                    course["code"]
-                    for course in qs_courses
-                    if course["codeExternal"] == str(programme.qs_code)
-                ),
-                None,
-            )
-            if course_code is None:
-                unrecognised_programmes.append(programme)
-            elif course_code not in course_codes:
-                course_codes.append(course_code)
-        return course_codes, unrecognised_programmes
-
-    def post_qs(self, form_data):
-        # Get data from QS student enquiry endpoint for matching up selected programmes
-        course_codes, unrecognised_programmes = self.match_qs_courses(
-            form_data["programmes"], self.get_qs_data(query="courses")
-        )
-
-        data = {
-            "FirstName": form_data["first_name"],
-            "LastName": form_data["last_name"],
-            "EmailAddress": form_data["email"],
-            "MobileNumber": f"{form_data['phone_number'].country_code}||{form_data['phone_number'].national_number}",
-            "Address": f"|||{form_data['city']}||",
-            "subscribedToDirectEmails": form_data["is_notification_opt_in"],
-            "subscribedToDirectPhoneCalls": False,
-            "subscribedToDirectSMS": False,
-            "Source": "RCA Website Webform",
-            "Intake": form_data["start_date"].qs_code,
-            "Notes": f"Enquiry reason: {form_data['enquiry_reason'].reason}",
-            "tags": [
-                {
-                    "TagType": "Source",
-                    "Tag": "rca_wf_xx_RCA Webform Submission_xx_xx_xx-xx-xx",
-                }
-            ],
-            "consents": [
-                {
-                    "Consent": form_data["is_read_data_protection_policy"],
-                    "ConsentType": "is_read_data_protection_policy",
-                }
-            ],
-        }
-
-        if course_codes:
-            data["Course"] = ",".join(course_codes)
-
-        if unrecognised_programmes:
-            unrecognised = ", ".join(
-                f"{programme_degree_level_label(programme)} ({programme.qs_code})"
-                for programme in unrecognised_programmes
-            )
-            logger.error("Programmes not found in QS course list: %s", unrecognised)
-            data["Notes"] += f"; Programmes not found in QS: {unrecognised}"
-
-        if enquiry_questions := form_data["enquiry_questions"]:
-            data["Notes"] += f"; Enquiry questions: {enquiry_questions}"
-
-        # USE IOC format to send data, eg CA (Canada) Should be CAN
-        for k, v in IOC_TO_ISO.items():
-            if v == form_data["country_of_citizenship"]:
-                data["CountryOfCitizenship"] = k
-            if v == form_data["country_of_residence"]:
-                data["CountryOfResidence"] = k
-
-        response = requests.post(
-            f"{settings.QS_API_ENDPOINT}/studentEnquiries",
-            json=data,
-            auth=(settings.QS_API_USERNAME, settings.QS_API_PASSWORD),
-            timeout=10,
-        )
-        # If the response was successful, no Exception will be raised
-        response.raise_for_status()
 
     def send_user_email_notification(self, form):
         enquiry_form_settings = EnquireToStudySettings.for_request(self.request)
@@ -232,9 +110,10 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
     def form_valid(self, form):
         country_of_residence = form.cleaned_data["country_of_residence"]
 
-        if settings.QS_API_PASSWORD:
+        if qs.is_configured():
             try:
-                self.post_qs(form.cleaned_data)
+                enquiry = qs.build_enquiry(form.cleaned_data)
+                qs.send_enquiry(enquiry)
             except requests.RequestException:
                 logger.exception("Enquiry could not be sent to QS")
                 form.add_error(

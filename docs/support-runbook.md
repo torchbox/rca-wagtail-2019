@@ -30,20 +30,15 @@ The Azure environment is handled by RCA. If we need to update keys or redirect U
 
 ## Enquire to study form and QS
 
-The form sends each enquiry to QS. Each award on a programme page (Key details tab, Degree levels) has a QS code, and the form looks it up in the `/courses` list from the QS API. The endpoint is an env var in Heroku.
+The form sends each enquiry to QS's HubSpot, using the `QS_HUBSPOT_*` env vars in Heroku. QS supply the token and object ID. If the token isn't set, enquiries are only saved in Wagtail.
 
-### Sentry: "Programmes not found in QS course list"
-
-A visitor picked a programme whose code isn't in the QS list. The enquiry still goes to QS, but that programme is named in its notes instead of being set as a course.
-
-Compare the code in the error with the QS list:
-
-- If the programme is there under a different code, update the code on the programme page and publish.
-- If it isn't there at all, ask RCA to have QS add it.
+Each programme is sent as its course name, which is the page title and degree level, e.g. "Animation MA". Start dates send their QS code as the intake. HubSpot doesn't check either: values it doesn't recognise go into a holding import for QS to map. Renaming a programme page changes the name sent, so let QS know.
 
 ### Sentry: "Enquiry could not be sent to QS"
 
-QS refused the enquiry or didn't respond. The visitor was asked to try again later, and the enquiry isn't saved in Wagtail. The exception in Sentry has the response status.
+HubSpot refused the enquiry or didn't respond. The visitor was asked to try again later, and the enquiry isn't saved in Wagtail. HubSpot's response is in the event's breadcrumbs, logged as "HubSpot responded".
+
+A 401 usually means the token has expired or been rotated. Ask QS for a new one and update `QS_HUBSPOT_TOKEN`.
 
 ## Personalised CTAs
 

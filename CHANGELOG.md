@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- [R1-416](https://torchbox.atlassian.net/browse/R1-416) Register your interest enquiries are sent to QS's HubSpot API instead of the legacy Enquiry API, with each programme's course name instead of its QS code
+
 ### Fixed
 
 - [R1-415](https://torchbox.atlassian.net/browse/R1-415) Register your interest enquiries are sent to QS even when a programme's code isn't in the QS course list, and visitors see an error message instead of a server error if QS refuses one

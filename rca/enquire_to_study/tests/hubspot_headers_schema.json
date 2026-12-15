@@ -1,0 +1,76 @@
+{
+  "CRMNumber": "string",
+  "FirstName": "string",
+  "LastName": "string",
+  "EmailAddress": "string",
+  "Title": "string",
+  "Gender": "string",
+  "DateOfBirth": "datetime",
+  "CountryOfCitizenship": "string",
+  "CountryOfResidence": "string",
+  "CountryOfBirth": "string",
+  "Address": "string",
+  "HomePhoneNumber": "string",
+  "WorkPhoneNumber": "string",
+  "HomeFaxNumber": "string",
+  "MobileNumber": "string",
+  "isPermanentResident": "boolean",
+  "studentInstitutionID": "string",
+  "Intake": "string",
+  "LevelOfStudy": "string",
+  "Faculty": "string",
+  "AreaOfStudy": "string",
+  "Campus": "string",
+  "Department": "string",
+  "Course": "string",
+  "Notes": "string",
+  "Source": "string",
+  "ReferralSource": "string",
+  "HeatStatus": "string",
+  "subscribedtoDirectEmails": "boolean",
+  "subscribedtoDirectPhoneCalls": "boolean",
+  "subscribedtoDirectSMS": "boolean",
+  "tags": {
+    "type": "array",
+    "items": {
+      "TagType": "string",
+      "Tag": "string"
+    }
+  },
+  "consents": {
+    "type": "array",
+    "items": {
+      "Consent": "boolean",
+      "ConsentType": "string"
+    }
+  },
+  "SurveyResponses": {
+    "type": "array",
+    "items": {
+      "Question": "string",
+      "Answers": "array<string>"
+    }
+  },
+  "mappedSurveyAnswers": {
+    "type": "array",
+    "items": {
+      "surveyId": "number",
+      "questions": {
+        "type": "array",
+        "items": {
+          "questionId": "number",
+          "answers": "array<string>"
+        }
+      }
+    }
+  },
+  "task": {
+    "type": "object",
+    "properties": {
+      "CreateTask": "boolean",
+      "TaskType": "string",
+      "TaskDescription": "string"
+    }
+  },
+  "communicationID": "string"
+}
