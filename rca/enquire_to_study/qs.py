@@ -82,8 +82,16 @@ HEADERS_SCHEMA = {
 }
 
 
+REQUIRED_SETTINGS = (
+    "QS_HUBSPOT_API_BASE_URL",
+    "QS_HUBSPOT_OBJECT_ID",
+    "QS_HUBSPOT_TOKEN",
+    "QS_HUBSPOT_IMPORT_NAME",
+)
+
+
 def is_configured() -> bool:
-    return bool(settings.QS_HUBSPOT_TOKEN)
+    return all(getattr(settings, name) for name in REQUIRED_SETTINGS)
 
 
 def get_course_name(programme) -> str:

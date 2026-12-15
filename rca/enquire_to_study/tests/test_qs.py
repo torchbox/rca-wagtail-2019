@@ -11,6 +11,13 @@ from rca.enquire_to_study import qs
 from rca.enquire_to_study.models import EnquiryReason, StartDate
 from rca.programmes.models import DegreeLevel, ProgrammePage, ProgrammePageDegreeLevel
 
+HUBSPOT_SETTINGS = {
+    "QS_HUBSPOT_API_BASE_URL": "https://hubspot.example.com/crm/v3/objects/",
+    "QS_HUBSPOT_OBJECT_ID": "2-123",
+    "QS_HUBSPOT_TOKEN": "pat-token",  # pragma: allowlist secret
+    "QS_HUBSPOT_IMPORT_NAME": "Enquiry API Import - RCA Website Webform",
+}
+
 
 def make_programme(title, level="MA"):
     return ProgrammePageDegreeLevel(
@@ -36,15 +43,19 @@ def get_form_data(**overrides):
     } | overrides
 
 
+@override_settings(**HUBSPOT_SETTINGS)
 class IsConfiguredTest(SimpleTestCase):
-    @override_settings(QS_HUBSPOT_TOKEN="pat-token")  # pragma: allowlist secret
-    def test_configured_when_the_token_is_set(self):
+    def test_configured_when_every_setting_is_set(self):
         self.assertTrue(qs.is_configured())
 
-    def test_not_configured_without_a_token(self):
-        for token in (None, ""):
-            with self.subTest(token=token), override_settings(QS_HUBSPOT_TOKEN=token):
-                self.assertFalse(qs.is_configured())
+    def test_not_configured_when_any_setting_is_missing(self):
+        for name in qs.REQUIRED_SETTINGS:
+            for value in (None, ""):
+                with (
+                    self.subTest(name=name, value=value),
+                    override_settings(**{name: value}),
+                ):
+                    self.assertFalse(qs.is_configured())
 
 
 class GetCourseNameTest(TestCase):
@@ -115,12 +126,7 @@ class BuildEnquiryTest(TestCase):
         self.assertNotIn("CountryOfCitizenship", enquiry)
 
 
-@override_settings(
-    QS_HUBSPOT_API_BASE_URL="https://hubspot.example.com/crm/v3/objects/",
-    QS_HUBSPOT_OBJECT_ID="2-123",
-    QS_HUBSPOT_TOKEN="pat-token",  # pragma: allowlist secret
-    QS_HUBSPOT_IMPORT_NAME="Enquiry API Import - RCA Website Webform",
-)
+@override_settings(**HUBSPOT_SETTINGS)
 class SendEnquiryTest(SimpleTestCase):
     enquiry = {"FirstName": "Monty", "Course": "Animation MA"}
 
