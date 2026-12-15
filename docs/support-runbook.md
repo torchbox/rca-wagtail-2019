@@ -28,13 +28,24 @@ SSO has been added using `social-auth-app-django`. This handles logging in and c
 
 The Azure environment is handled by RCA. If we need to update keys or redirect URLs, we'll need to contact RCA.
 
-## Enquire to study form throwing 500s:
+## Enquire to study form and QS
 
-### 1. Check the data
+The form sends each enquiry to QS. Each award on a programme page (Key details tab, Degree levels) has a QS code, and the form looks it up in the `/courses` list from the QS API. The endpoint is an env var in Heroku.
 
-The programme values the user select on the form have 'qs_code` values in Wagtail. As do some of the taxonomies. These 'qs_codes' and to lookup data from the QS endpoint. Usually the form throws 500s if these values change on the QS side but aren't updated in Wagtail. You can view the QS endpoint and inspect what codes a course should have - the endpoint is set as an env var in heroku.
+### Sentry: "Programme not found in QS course list"
 
-If it turns out a programme/course has the wrong QS code, update it in wagtail with the right one from the endpoint.
+A visitor picked a programme whose code isn't in the QS list. The enquiry still goes to QS, but that programme is named in its notes instead of being set as a course. Each programme gets its own Sentry issue.
+
+Compare the code in the error with the QS list:
+
+- If the programme is there under a different code, update the code on the programme page and publish.
+- If it isn't there at all, ask RCA to have QS add it.
+
+### Sentry: "Enquiry could not be sent to QS"
+
+QS refused the enquiry or didn't respond. The visitor was asked to try again later, and the enquiry isn't saved in Wagtail. The exception in Sentry has the response status.
+
+If QS is up and it only happens for one start date, check that start date's code. Start dates are snippets in Wagtail, and their QS code is sent as the intake without being checked first. Compare it with the `/Intakes` list from the QS API.
 
 ## Personalised CTAs
 

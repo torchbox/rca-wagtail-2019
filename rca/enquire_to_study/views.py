@@ -70,16 +70,33 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
     def dispatch(self, *args, **kwargs):
         return super().dispatch(*args, **kwargs)
 
-    def get_qs_data(self, query):
-        return requests.get(
-            f"{settings.QS_API_ENDPOINT}/{query}",
+    def get_qs_courses(self):
+        response = requests.get(
+            f"{settings.QS_API_ENDPOINT}/courses",
             auth=(settings.QS_API_USERNAME, settings.QS_API_PASSWORD),
             timeout=10,
-        ).json()
+        )
+        response.raise_for_status()
+        return response.json()
 
     def post_qs(self, form_data):
         # Get data from QS student enquiry endpoint for matching up selected programmes
-        qs_courses = self.get_qs_data(query="courses")
+        qs_courses = {
+            course["codeExternal"]: course["code"] for course in self.get_qs_courses()
+        }
+        course_codes = []
+        unrecognised_programmes = []
+        for programme in form_data["programmes"]:
+            if course_code := qs_courses.get(str(programme.qs_code)):
+                course_codes.append(course_code)
+            else:
+                unrecognised = (
+                    f"{programme_degree_level_label(programme)} ({programme.qs_code})"
+                )
+                unrecognised_programmes.append(unrecognised)
+                # The programme is part of the message so that Sentry raises a
+                # separate issue for each one.
+                logger.error(f"Programme not found in QS course list: {unrecognised}")
 
         data = {
             "FirstName": form_data["first_name"],
@@ -107,6 +124,14 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
             ],
         }
 
+        if course_codes:
+            data["Course"] = ",".join(dict.fromkeys(course_codes))
+
+        if unrecognised_programmes:
+            data["Notes"] += (
+                f"; Programmes not found in QS: {', '.join(unrecognised_programmes)}"
+            )
+
         if enquiry_questions := form_data["enquiry_questions"]:
             data["Notes"] += f"; Enquiry questions: {enquiry_questions}"
 
@@ -117,27 +142,6 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
             if v == form_data["country_of_residence"]:
                 data["CountryOfResidence"] = k
 
-        selected_course_list = []
-        for programme_degree_level in form_data["programmes"]:
-            course_code = next(
-                (
-                    course
-                    for course in qs_courses
-                    if course["codeExternal"] == str(programme_degree_level.qs_code)
-                ),
-                None,
-            )
-            if not course_code:
-                raise ValueError(
-                    f"{programme_degree_level_label(programme_degree_level)} "
-                    "not found in QS course list"
-                )
-            course_code = course_code["code"]
-
-            if course_code not in selected_course_list:
-                selected_course_list.append(course_code)
-
-        data["Course"] = ",".join(selected_course_list)
         response = requests.post(
             f"{settings.QS_API_ENDPOINT}/studentEnquiries",
             json=data,
@@ -220,7 +224,15 @@ class EnquireToStudyFormView(MetaTitleMixin, FormView):
         country_of_residence = form.cleaned_data["country_of_residence"]
 
         if settings.QS_API_PASSWORD:
-            self.post_qs(form.cleaned_data)
+            try:
+                self.post_qs(form.cleaned_data)
+            except requests.RequestException:
+                logger.exception("Enquiry could not be sent to QS")
+                form.add_error(
+                    None,
+                    "Sorry, we couldn't submit your enquiry. Please try again later.",
+                )
+                return self.form_invalid(form)
 
         enquiry_submission = form.save()
 

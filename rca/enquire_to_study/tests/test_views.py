@@ -13,6 +13,7 @@ from django.utils import timezone
 from wagtail.models import Site
 from wagtail.test.utils import WagtailPageTestCase
 
+import requests
 from django_recaptcha.client import RecaptchaResponse
 
 from rca.enquire_to_study.factories import (
@@ -31,6 +32,36 @@ from rca.programmes.factories import (
     ProgrammeTypeFactory,
 )
 from rca.programmes.models import ProgrammePageDegreeLevel
+
+
+def create_programme(title, qs_code):
+    page = ProgrammePageFactory(title=title, qs_code=1)
+    ProgrammePageProgrammeTypeFactory(page=page, programme_type=ProgrammeTypeFactory())
+    return ProgrammePageDegreeLevel.objects.create(
+        source_page=page,
+        level=DegreeLevelFactory(title="MA"),
+        qs_code=qs_code,
+        credits="180",
+        time="1 year",
+    )
+
+
+def get_form_data(*programmes):
+    return {
+        "first_name": "Monty",
+        "last_name": "Python",
+        "email": "montypython@holygrail.com",
+        "phone_number": "+12125552368",
+        "country_of_residence": "GB",
+        "city": "Bristol",
+        "country_of_citizenship": "GB",
+        "programmes": [programme.pk for programme in programmes],
+        "start_date": StartDateFactory(qs_code="jan-18").pk,
+        "enquiry_reason": EnquiryReasonFactory(reason="Fees").pk,
+        "enquiry_questions": "What is your name?",
+        "is_read_data_protection_policy": True,
+        "g-recaptcha-response": "PASSED",
+    }
 
 
 class EnquireToStudyFormViewTest(TestCase):
@@ -62,33 +93,7 @@ class EnquireToStudyFormViewInternalEmailsTest(WagtailPageTestCase):
             email_content="Test email content",
             site_id=Site.objects.get().pk,
         )
-        page = ProgrammePageFactory(qs_code=1)
-        ProgrammePageProgrammeTypeFactory(
-            page=page, programme_type=ProgrammeTypeFactory()
-        )
-        programme_degree_level = ProgrammePageDegreeLevel.objects.create(
-            source_page=page,
-            level=DegreeLevelFactory(),
-            qs_code=105,
-            credits="180",
-            time="1 year",
-        )
-
-        self.form_data = {
-            "first_name": "Monty",
-            "last_name": "Python",
-            "email": "monthpython@holygrail.com",
-            "phone_number": "+12125552368",
-            "country_of_residence": "GB",
-            "city": "Bristol",
-            "country_of_citizenship": "GB",
-            "programmes": [programme_degree_level.pk],
-            "start_date": StartDateFactory(qs_code="test-code").pk,
-            "enquiry_reason": EnquiryReasonFactory().pk,
-            "enquiry_questions": "What is your name?",
-            "is_read_data_protection_policy": True,
-            "g-recaptcha-response": "PASSED",
-        }
+        self.form_data = get_form_data(create_programme("Animation", qs_code="105"))
 
         request = RequestFactory().get(
             reverse("enquire_to_study:enquire_to_study_form")
@@ -145,6 +150,109 @@ class EnquireToStudyFormViewInternalEmailsTest(WagtailPageTestCase):
         form.is_valid()
         self.view.form_valid(form)
         self.assertEqual(0, len(mail.outbox))
+
+
+@override_settings(
+    QS_API_ENDPOINT="https://qs.example.com/EnquiryApi",
+    QS_API_USERNAME="username",
+    QS_API_PASSWORD="password",  # pragma: allowlist secret
+    RCA_DNR_EMAIL=None,
+)
+class EnquireToStudyFormViewQSTest(TestCase):
+    """Submit the form with the QS API mocked at the HTTP boundary."""
+
+    def setUp(self):
+        self.url = reverse("enquire_to_study:enquire_to_study_form")
+        self.recognised = create_programme("Animation", qs_code="105")
+        self.unrecognised = create_programme("Digital Narrative Arts", qs_code="296")
+
+        self.enterContext(
+            patch(
+                "django_recaptcha.fields.client.submit",
+                return_value=RecaptchaResponse(is_valid=True),
+            )
+        )
+        self.qs_get = self.enterContext(
+            patch("rca.enquire_to_study.views.requests.get")
+        )
+        self.qs_get.return_value.json.return_value = [
+            {"code": "105-ma-animation", "codeExternal": "105"}
+        ]
+        self.qs_post = self.enterContext(
+            patch("rca.enquire_to_study.views.requests.post")
+        )
+
+    def submit(self, *programmes):
+        return self.client.post(self.url, get_form_data(*programmes))
+
+    def test_programmes_sharing_a_qs_course_send_it_once(self):
+        self.submit(self.recognised, create_programme("Animation Online", "105"))
+
+        enquiry = self.qs_post.call_args.kwargs["json"]
+        self.assertEqual(enquiry["Course"], "105-ma-animation")
+
+    def test_unrecognised_programme_is_sent_in_the_notes(self):
+        response = self.submit(self.recognised, self.unrecognised)
+
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        enquiry = self.qs_post.call_args.kwargs["json"]
+        self.assertEqual(enquiry["Course"], "105-ma-animation")
+        self.assertEqual(
+            enquiry["Notes"],
+            "Enquiry reason: Fees; "
+            "Programmes not found in QS: Digital Narrative Arts MA (296); "
+            "Enquiry questions: What is your name?",
+        )
+
+    def test_enquiry_is_sent_without_a_course_when_none_are_recognised(self):
+        response = self.submit(self.unrecognised)
+
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        enquiry = self.qs_post.call_args.kwargs["json"]
+        self.assertNotIn("Course", enquiry)
+        self.assertIn("Digital Narrative Arts MA (296)", enquiry["Notes"])
+
+    def test_each_unrecognised_programme_is_logged_as_its_own_error(self):
+        with self.assertLogs("rca.enquire_to_study.views", level="ERROR") as logs:
+            self.submit(self.unrecognised, create_programme("Design Products", "297"))
+
+        self.assertCountEqual(
+            [record.msg for record in logs.records],
+            [
+                "Programme not found in QS course list: Digital Narrative Arts MA (296)",
+                "Programme not found in QS course list: Design Products MA (297)",
+            ],
+        )
+
+    def test_visitor_is_asked_to_try_again_when_qs_refuses_a_request(self):
+        for name, request in (("courses", self.qs_get), ("enquiry", self.qs_post)):
+            with (
+                self.subTest(name),
+                patch.object(
+                    request.return_value,
+                    "raise_for_status",
+                    side_effect=requests.HTTPError,
+                ),
+                self.assertLogs("rca.enquire_to_study.views", level="ERROR"),
+            ):
+                response = self.submit(self.recognised)
+
+                self.assertContains(
+                    response,
+                    "Sorry, we couldn&#x27;t submit your enquiry. Please try again later.",
+                )
+                self.assertNotContains(response, "amend the fields highlighted below")
+                self.assertContains(response, "montypython@holygrail.com")
+                self.assertFalse(EnquiryFormSubmission.objects.exists())
+
+    def test_recognised_programme_is_sent_as_its_qs_course(self):
+        with self.assertNoLogs("rca.enquire_to_study.views", level="ERROR"):
+            response = self.submit(self.recognised)
+
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        enquiry = self.qs_post.call_args.kwargs["json"]
+        self.assertEqual(enquiry["Course"], "105-ma-animation")
+        self.assertNotIn("not found in QS", enquiry["Notes"])
 
 
 class EnquireToStudyFormThanksViewTest(TestCase):
